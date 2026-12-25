@@ -1,0 +1,1 @@
+{"text": "{\"score\": 5, \"hallucinated\": false, \"reason\": \"The answer correctly identifies the 41 fields and includes additional non-contradictory information.\"}", "usage": {"completion_tokens": 37, "prompt_tokens": 224, "total_tokens": 261}, "latency": 1.354893684387207, "model": "gemini-3.1-flash-lite"}

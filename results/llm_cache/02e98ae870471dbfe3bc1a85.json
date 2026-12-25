@@ -1,0 +1,1 @@
+{"text": "{\"score\": 5, \"hallucinated\": false, \"reason\": \"The answer correctly identifies the slot and accurately cites the provided data points.\"}", "usage": {"completion_tokens": 32, "prompt_tokens": 365, "total_tokens": 397}, "latency": 1.1804907321929932, "model": "gemini-3.1-flash-lite"}

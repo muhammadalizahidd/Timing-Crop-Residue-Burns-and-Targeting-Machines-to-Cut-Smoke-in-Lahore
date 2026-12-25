@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer accurately reflects the ground truth data and includes the necessary caveat regarding EPA approval.\"}", "usage": {"completion_tokens": 31, "prompt_tokens": 210, "total_tokens": 241}, "latency": 1.009878158569336, "model": "gemini-3.1-flash-lite"}

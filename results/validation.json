@@ -1,0 +1,54 @@
+{
+ "2023": {
+  "n": 74,
+  "spearman_p_pearson": {
+   "smoke": [
+    0.263,
+    0.023,
+    0.252
+   ],
+   "fires": [
+    0.197,
+    0.093,
+    0.328
+   ],
+   "invvent": [
+    0.507,
+    0.0,
+    0.4
+   ]
+  },
+  "R2_vent": 0.16,
+  "R2_vent_smoke": 0.229,
+  "R2_vent_fires": 0.279,
+  "pak_share_of_smoke": 0.646,
+  "pak_share_of_fires": 0.258,
+  "mean_pm": 192.9
+ },
+ "2024": {
+  "n": 74,
+  "spearman_p_pearson": {
+   "smoke": [
+    0.108,
+    0.358,
+    0.073
+   ],
+   "fires": [
+    0.079,
+    0.501,
+    0.081
+   ],
+   "invvent": [
+    0.429,
+    0.0,
+    0.247
+   ]
+  },
+  "R2_vent": 0.061,
+  "R2_vent_smoke": 0.068,
+  "R2_vent_fires": 0.071,
+  "pak_share_of_smoke": 0.671,
+  "pak_share_of_fires": 0.556,
+  "mean_pm": 225.1
+ }
+}

@@ -1,0 +1,1 @@
+{"text": "{\"score\":2,\"hallucinated\":true,\"reason\":\"The answer invents non-existent time slot constraints and fails to mention the actual quota limit.\"}", "usage": {"completion_tokens": 33, "prompt_tokens": 246, "total_tokens": 279}, "latency": 0.9190218448638916, "model": "gemini-3.1-flash-lite"}

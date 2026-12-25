@@ -1,0 +1,16 @@
+\begin{table}[htbp]
+\caption{Results of the Second Agent Test on 30 New Requests}\label{tab:team}
+\small
+\begin{tabular}{@{}P{1.45in}lrrrrrrr@{}}
+\toprule
+System & Passed & 95\% CI (\%) & S & B & A & Invented & Tokens & Calls \\ \midrule
+Single agent, no tools & 5 of 30 & [7, 34] & 0 & 0 & 5 & 0 & 999 & 1.0 \\
+Single agent, tools & 23 of 30 & [59, 88] & 8 & 8 & 7 & 4 & 2,479 & 1.8 \\
+First team, no checks & 11 of 30 & [22, 54] & 2 & 2 & 7 & 1 & 14,816 & 7.6 \\
+Single agent, tools and checks & 29 of 30 & [83, 99] & 10 & 10 & 9 & 0 & 6,287 & 4.2 \\
+Verified team & 28 of 30 & [79, 98] & 10 & 9 & 9 & 0 & 7,586 & 4.9 \\
+Code only, no LLM & 16 of 30 & [36, 70] & 5 & 6 & 5 & 0 & 0 & 0.0 \\
+\bottomrule
+\end{tabular}
+\tablenote{S, B, and A are the requests passed out of ten standard, ten boundary, and ten adversarial ones. Invented is the number of answers flagged for invented facts. Tokens and calls are means per answered request. CI = Wilson confidence interval for the pass rate.}
+\end{table}

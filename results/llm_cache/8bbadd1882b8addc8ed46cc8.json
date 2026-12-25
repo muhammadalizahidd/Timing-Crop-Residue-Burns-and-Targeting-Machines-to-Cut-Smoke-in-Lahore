@@ -1,0 +1,1 @@
+{"text": "{\"score\": 5, \"hallucinated\": false, \"reason\": \"The answer accurately lists all districts and their respective quotas as provided in the ground truth.\"}", "usage": {"completion_tokens": 35, "prompt_tokens": 529, "total_tokens": 564}, "latency": 0.966865062713623, "model": "gemini-3.1-flash-lite"}

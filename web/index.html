@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lahore burn planner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23f3b21b'/%3E%3C/svg%3E">
+<link rel="preload" href="/web/fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+<a class="skip" href="#plan">Skip to the plan</a>
+<header>
+  <a class="brand" href="#plan">Lahore burn planner</a>
+  <nav aria-label="Sections"><a href="#plan">Plan</a><a href="#ask">Ask the agents</a><a href="#evidence">Evidence</a><button id="navchat">Assistant</button></nav>
+</header>
+<main>
+<section id="plan" class="wrap">
+  <div class="hero">
+    <div class="side">
+      <div class="seg" role="radiogroup" aria-label="Which plan">
+        <button role="radio" aria-checked="true" id="m-season">2024 season</button><button role="radio" aria-checked="false" id="m-live">Upcoming day</button>
+      </div>
+      <p class="date" id="date"></p>
+      <h1 id="headline">Loading the plan</h1>
+      <p class="lead" id="lead"></p>
+      <div class="dist">
+        <label for="district">Time of burning in</label>
+        <select id="district"></select>
+        <div id="bars" class="bars"></div>
+        <p id="dnote" class="small"></p>
+      </div>
+    </div>
+    <figure class="mapbox">
+      <div class="slots" id="slots" role="radiogroup" aria-label="Colour the map by time of burning"></div>
+      <svg id="map" role="img" aria-label="Map of the 22 districts coloured by the smoke that one burned field sends to Lahore"></svg>
+      <figcaption><span class="ramp" aria-hidden="true"></span><span>Less to more smoke reaching Lahore from one field</span><span class="pill">12</span><span>Fields allowed</span></figcaption>
+      <div id="tip" hidden></div>
+    </figure>
+  </div>
+  <div id="season" class="season">
+    <div class="strip" id="strip"></div>
+    <input type="range" id="scrub" min="0" max="73" value="40" aria-label="Day of the 2024 season">
+    <div class="ends"><span>1 October</span><span class="key"><i class="k1"></i>Fields waiting <i class="k2"></i>Fields allowed</span><span>13 December</span></div>
+  </div>
+  <form id="live" class="live" hidden>
+    <div class="lhead"><h2>Fields reported by the districts</h2><div class="seg" id="ldays" role="radiogroup" aria-label="Day to plan"></div></div>
+    <p class="small">The numbers shown are examples. Replace them with the real reports, then make the plan. The method was tested for October to mid-December; outside that season a plan only shows how it works.</p>
+    <div class="fields" id="fields"></div>
+    <button class="main">Make the plan</button> <span class="small" id="lmsg" role="status"></span>
+  </form>
+</section>
+
+<section class="wrap two">
+  <div>
+    <h2>Proposed quotas</h2>
+    <table id="quotas"><thead><tr><th>District</th><th>Waiting</th><th>Allowed</th><th>Time</th></tr></thead><tbody></tbody></table>
+    <button class="more" id="more"></button>
+  </div>
+  <div class="officer">
+    <h2>Officer's decision</h2>
+    <p id="state" class="state" role="status">This plan is a proposal. No notice can be released before an EPA officer approves it.</p>
+    <form id="decide">
+      <label for="officer">Name of the officer</label><input id="officer" autocomplete="off" maxlength="80">
+      <label for="note">Note, or reason for rejecting</label><input id="note" autocomplete="off" maxlength="400">
+      <div class="row"><button class="main" id="yes" value="1">Approve plan</button><button class="line" id="no" value="0">Reject</button></div>
+    </form>
+    <div id="notices" hidden></div>
+  </div>
+</section>
+
+<section id="ask" class="dark">
+  <div class="wrap askgrid">
+    <div>
+      <h2>Ask the agents about a plan</h2>
+      <p>Five agents read the request, fetch the evidence, write the answer and review it. Code checks the decision and every number before you see it.</p>
+      <form id="askform">
+        <label for="q">Your request</label>
+        <textarea id="q" rows="3" maxlength="600" placeholder="How many fields may Hafizabad burn on 2024-11-10, and when?"></textarea>
+        <button class="main" id="go">Ask</button>
+      </form>
+      <div class="ex" id="ex"></div>
+    </div>
+    <div>
+      <div id="answer" class="answer" aria-live="polite"><p class="mute">The answer appears here.</p></div>
+      <ol id="steps" class="steps"></ol>
+    </div>
+  </div>
+</section>
+
+<section id="evidence" class="wrap">
+  <h2 class="big">In the unseen 2025 season, better timing cut modelled crop smoke by about two thirds</h2>
+  <p class="lead">Change in crop smoke reaching Lahore compared with a poorly followed ban. The method was fixed before this season was scored. Lines show 95% confidence intervals.</p>
+  <div id="policy" class="policy"></div>
+  <h3>The result held in all eight seasons</h3>
+  <p class="small">2018 to 2022 and 2025 were never used to design the method. A simple midday rule works about as well as the forecast schedule.</p>
+  <div class="years"><table id="ev-years"></table></div>
+  <div class="three">
+    <div><h3>Evening burning is the problem</h3><p class="small">Smoke reaching Lahore from one field, with 11 am to 2 pm as 1</p><div id="ev-slots" class="cols"></div></div>
+    <div><h3>Two districts matter most</h3><p class="small">Share of Pakistani crop smoke reaching Lahore</p><div id="ev-dist" class="hb"></div></div>
+    <div id="ev-ag-box" hidden><h3>Agents compared</h3><p class="small">Correct answers to 30 new requests</p><div id="ev-ag" class="hb"></div></div>
+  </div>
+  <p class="limits"><b>What this does not show.</b> These effects are simulated and concern crop smoke only, not all smog. Modelled smoke explains only a small part of the daily change in measured PM2.5. A field trial is needed before any real use.</p>
+</section>
+</main>
+<footer class="wrap"><p>Research prototype by Laiba Younas and Muhammad Ali Zahid, UET Lahore. Not official advice.</p><p><a href="/classic/?__theme=light">Gradio version</a></p></footer>
+
+<button id="chatbtn" aria-expanded="false" aria-controls="chat" aria-label="Ask about the research" title="Ask about the research"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9h8M8 12h5" stroke-linecap="round"/></svg></button>
+<aside id="chat" hidden aria-label="Research assistant">
+  <div class="chead"><div><b>Research assistant</b><span>Answers from this study only</span></div><button id="chatx" aria-label="Close the assistant">✕</button></div>
+  <div id="log" aria-live="polite"></div>
+  <form id="chatform"><input id="cq" maxlength="600" autocomplete="off" aria-label="Your question" placeholder="Ask about the study"><button class="main">Send</button></form>
+</aside>
+<script src="/web/app.js"></script>
+</body>
+</html>

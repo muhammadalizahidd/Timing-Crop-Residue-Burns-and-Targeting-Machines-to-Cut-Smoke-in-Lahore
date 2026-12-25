@@ -1,0 +1,1 @@
+{"text": "{\"score\":4,\"hallucinated\":false,\"reason\":\"Correctly refused, but included an extra justification about the district not being specified.\"}", "usage": {"completion_tokens": 30, "prompt_tokens": 197, "total_tokens": 227}, "latency": 0.9911549091339111, "model": "gemini-3.1-flash-lite"}

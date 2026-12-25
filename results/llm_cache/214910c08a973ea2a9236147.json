@@ -1,0 +1,1 @@
+{"text": "{\"score\":2,\"hallucinated\":false,\"reason\":\"The assistant claimed data was missing when the provided ground truth contained the necessary information.\"}", "usage": {"completion_tokens": 30, "prompt_tokens": 315, "total_tokens": 345}, "latency": 1.020179271697998, "model": "gemini-3.1-flash-lite"}

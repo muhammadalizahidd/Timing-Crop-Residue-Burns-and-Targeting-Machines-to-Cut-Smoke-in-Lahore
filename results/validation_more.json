@@ -1,0 +1,80 @@
+{
+ "2018": {
+  "days": 0,
+  "pak_share_of_smoke": 0.502,
+  "pak_share_of_fires": 0.166
+ },
+ "2019": {
+  "days": 65,
+  "pak_share_of_smoke": 0.383,
+  "pak_share_of_fires": 0.185,
+  "smoke": 0.126,
+  "stagnation": 0.554,
+  "partial": 0.21
+ },
+ "2020": {
+  "days": 68,
+  "pak_share_of_smoke": 0.515,
+  "pak_share_of_fires": 0.14,
+  "smoke": 0.063,
+  "stagnation": 0.447,
+  "partial": 0.264
+ },
+ "2021": {
+  "days": 25,
+  "pak_share_of_smoke": 0.665,
+  "pak_share_of_fires": 0.208
+ },
+ "2022": {
+  "days": 17,
+  "pak_share_of_smoke": 0.337,
+  "pak_share_of_fires": 0.197
+ },
+ "2023": {
+  "days": 74,
+  "pak_share_of_smoke": 0.646,
+  "pak_share_of_fires": 0.258,
+  "smoke": 0.263,
+  "stagnation": 0.507,
+  "partial": 0.376
+ },
+ "2024": {
+  "days": 74,
+  "pak_share_of_smoke": 0.671,
+  "pak_share_of_fires": 0.556,
+  "smoke": 0.108,
+  "stagnation": 0.429,
+  "partial": 0.301
+ },
+ "2025": {
+  "days": 0,
+  "pak_share_of_smoke": 0.918,
+  "pak_share_of_fires": 0.751
+ },
+ "mean": {
+  "seasons": 4,
+  "V1": 0.14,
+  "V1_ci": [
+   -0.025,
+   0.28
+  ],
+  "V2": 0.288,
+  "V2_ci": [
+   0.072,
+   0.379
+  ]
+ },
+ "mean_new_seasons": {
+  "seasons": 2,
+  "V1": 0.095,
+  "V1_ci": [
+   -0.135,
+   0.307
+  ],
+  "V2": 0.237,
+  "V2_ci": [
+   -0.04,
+   0.398
+  ]
+ }
+}

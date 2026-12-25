@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer correctly identifies the quota limit and provides accurate context regarding the proposal process.\"}", "usage": {"completion_tokens": 30, "prompt_tokens": 296, "total_tokens": 326}, "latency": 1.0599088668823242, "model": "gemini-3.1-flash-lite"}

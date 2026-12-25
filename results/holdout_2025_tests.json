@@ -1,0 +1,42 @@
+{
+ "H1": {
+  "diff_points": -66.7,
+  "ci": [
+   -77.7,
+   -54.9
+  ],
+  "supported": true
+ },
+ "H2": {
+  "diff_points": -26.2,
+  "ci": [
+   -43.6,
+   -13.9
+  ],
+  "supported": true
+ },
+ "H3": {
+  "diff_points": -1.7,
+  "ci": [
+   -7.5,
+   3.2
+  ],
+  "supported": false
+ },
+ "H4": {
+  "diff_points": -6.4,
+  "ci": [
+   -9.3,
+   -3.9
+  ],
+  "supported": true
+ },
+ "H5": {
+  "diff_points": -2.1,
+  "ci": [
+   -5.3,
+   0.6
+  ],
+  "supported": false
+ }
+}

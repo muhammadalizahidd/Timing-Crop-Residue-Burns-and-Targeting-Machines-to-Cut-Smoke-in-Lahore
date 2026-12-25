@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer correctly identifies that Jhang has a quota of zero fields for the specified date.\"}", "usage": {"completion_tokens": 32, "prompt_tokens": 225, "total_tokens": 257}, "latency": 0.8465569019317627, "model": "gemini-3.1-flash-lite"}

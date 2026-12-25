@@ -1,0 +1,1 @@
+{"text": "{\"score\":1,\"hallucinated\":true,\"reason\":\"The answer identifies the wrong slot (14-17 instead of 17-20) and invents meteorological data.\"}", "usage": {"completion_tokens": 41, "prompt_tokens": 324, "total_tokens": 365}, "latency": 2.833632230758667, "model": "gemini-3.1-flash-lite"}

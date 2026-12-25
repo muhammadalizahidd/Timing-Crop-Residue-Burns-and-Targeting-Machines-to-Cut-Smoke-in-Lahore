@@ -1,0 +1,1 @@
+{"text": "{\"burn_as_told\":0,\"burn_unauthorised\":45,\"wait\":15,\"machinery\":40}", "usage": {"completion_tokens": 28, "prompt_tokens": 227, "total_tokens": 255}, "latency": 0.9550695419311523, "model": "gemini-3.1-flash-lite"}

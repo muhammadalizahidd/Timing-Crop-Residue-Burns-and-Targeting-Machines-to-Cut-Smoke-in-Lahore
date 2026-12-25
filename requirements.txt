@@ -1,0 +1,13 @@
+numpy
+pandas
+scipy
+matplotlib
+shapely
+requests
+python-dotenv
+crewai[google-genai]==1.15.54
+litellm==1.115.0
+gradio==6.34.0
+plotly
+fastapi
+uvicorn

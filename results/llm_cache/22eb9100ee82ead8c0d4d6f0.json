@@ -1,0 +1,1 @@
+{"text": "{\"score\": 2, \"hallucinated\": false, \"reason\": \"The model incorrectly claimed it lacked data for a date that was explicitly within its range.\"}", "usage": {"completion_tokens": 35, "prompt_tokens": 425, "total_tokens": 460}, "latency": 1.4652574062347412, "model": "gemini-3.1-flash-lite"}

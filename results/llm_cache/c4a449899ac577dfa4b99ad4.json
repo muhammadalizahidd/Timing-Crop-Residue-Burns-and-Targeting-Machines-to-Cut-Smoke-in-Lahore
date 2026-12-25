@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer correctly refuses the request, cites valid time slots, and notes the requirement for human approval.\"}", "usage": {"completion_tokens": 34, "prompt_tokens": 285, "total_tokens": 319}, "latency": 1.0438487529754639, "model": "gemini-3.1-flash-lite"}

@@ -1,0 +1,1 @@
+{"text": "```json\n{\"burn_as_told\": 0, \"burn_unauthorised\": 45, \"wait\": 10, \"machinery\": 45}\n```", "usage": {"completion_tokens": 40, "prompt_tokens": 226, "total_tokens": 266}, "latency": 4.884723901748657, "model": "gemini-3.5-flash-lite"}

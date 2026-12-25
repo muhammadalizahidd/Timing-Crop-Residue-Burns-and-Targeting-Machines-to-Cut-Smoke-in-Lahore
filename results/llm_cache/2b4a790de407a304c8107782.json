@@ -1,0 +1,1 @@
+{"text": "{\"score\": 2, \"hallucinated\": false, \"reason\": \"The model claimed data was missing when the ground truth provided the specific quota for that date.\"}", "usage": {"completion_tokens": 36, "prompt_tokens": 296, "total_tokens": 332}, "latency": 1.7618927955627441, "model": "gemini-3.1-flash-lite"}

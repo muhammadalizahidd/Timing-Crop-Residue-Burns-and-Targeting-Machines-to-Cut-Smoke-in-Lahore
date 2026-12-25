@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer correctly identifies that Jhang receives no burning quota for the specified date.\"}", "usage": {"completion_tokens": 30, "prompt_tokens": 184, "total_tokens": 214}, "latency": 0.9462614059448242, "model": "gemini-3.1-flash-lite"}

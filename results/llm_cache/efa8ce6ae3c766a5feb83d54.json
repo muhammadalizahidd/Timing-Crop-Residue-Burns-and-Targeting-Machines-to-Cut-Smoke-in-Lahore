@@ -1,0 +1,1 @@
+{"text": "{\"score\": 4, \"hallucinated\": true, \"reason\": \"The answer correctly identifies the 41 fields but includes an unverified detail about fields due within 2 days.\"}", "usage": {"completion_tokens": 41, "prompt_tokens": 179, "total_tokens": 220}, "latency": 0.981959342956543, "model": "gemini-3.1-flash-lite"}

@@ -1,0 +1,1 @@
+{"text": "{\"score\": 1, \"hallucinated\": true, \"reason\": \"The answer identifies the wrong slot and invents AQI and meteorological data not present in ground truth.\"}", "usage": {"completion_tokens": 38, "prompt_tokens": 348, "total_tokens": 386}, "latency": 1.5151991844177246, "model": "gemini-3.1-flash-lite"}

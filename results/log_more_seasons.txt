@@ -1,0 +1,15 @@
+                                      2018  2019  2020  2021  2022  mean
+No control                           -25.6 -21.9 -20.6 -26.5 -22.1 -23.3
+Wind rule                            -50.0 -39.7 -30.0 -44.6 -40.4 -40.9
+Midday rule                          -71.5 -64.4 -61.6 -70.7 -66.5 -66.9
+Agentic schedule                     -72.5 -62.5 -62.8 -68.9 -66.4 -66.6
+Midday rule + targeted machines      -81.0 -75.8 -72.1 -77.7 -75.5 -76.4
+Agentic schedule + random machines   -75.4 -65.8 -66.3 -71.0 -70.0 -69.7
+Agentic schedule + targeted machines -81.9 -75.0 -73.6 -76.0 -75.5 -76.4
+E1 {'diff_points': np.float64(-66.6), 'ci': [-69.8, -62.9], 'by_season': [-72.5, -62.5, -62.8, -68.9, -66.4], 'supported': True}
+E2 {'diff_points': np.float64(-25.7), 'ci': [-29.5, -21.6], 'by_season': [-22.5, -22.8, -32.7, -24.3, -26.1], 'supported': True}
+E3 {'diff_points': np.float64(0.3), 'ci': [-1.2, 1.9], 'by_season': [-1.0, 2.0, -1.2, 1.8, 0.0], 'supported': False}
+E4 {'diff_points': np.float64(-6.7), 'ci': [-7.8, -5.9], 'by_season': [-6.6, -9.3, -7.3, -5.0, -5.4], 'supported': True}
+E5 {'diff_points': np.float64(0.0), 'ci': [-1.3, 1.4], 'by_season': [-0.9, 0.8, -1.5, 1.7, 0.1], 'supported': False}
+E6 {'diff_points': np.float64(-0.3), 'ci': [-1.9, 1.2], 'by_season': [1.0, -2.0, 1.2, -1.8, -0.0], 'supported': True}
+midday_vs_ban {'diff_points': np.float64(-66.9), 'ci': [-70.5, -63.0], 'by_season': [-71.5, -64.4, -61.6, -70.7, -66.5]}

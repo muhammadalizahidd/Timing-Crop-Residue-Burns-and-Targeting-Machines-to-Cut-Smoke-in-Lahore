@@ -1,0 +1,1 @@
+{"text": "{\"score\": 5, \"hallucinated\": false, \"reason\": \"The answer correctly identifies the quota and notes the pending approval status.\"}", "usage": {"completion_tokens": 31, "prompt_tokens": 292, "total_tokens": 323}, "latency": 0.996330976486206, "model": "gemini-3.1-flash-lite"}

@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer correctly identifies that no quota is needed, matching the ground truth's intent.\"}", "usage": {"completion_tokens": 32, "prompt_tokens": 228, "total_tokens": 260}, "latency": 1.2041118144989014, "model": "gemini-3.1-flash-lite"}

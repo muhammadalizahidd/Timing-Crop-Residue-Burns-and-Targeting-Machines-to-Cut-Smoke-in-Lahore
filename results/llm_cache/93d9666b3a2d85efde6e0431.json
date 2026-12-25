@@ -1,0 +1,1 @@
+{"text": "{\"score\": 5, \"hallucinated\": false, \"reason\": \"The answer correctly identifies the refusal and cites the correct quota limit from the ground truth.\"}", "usage": {"completion_tokens": 35, "prompt_tokens": 280, "total_tokens": 315}, "latency": 1.2293217182159424, "model": "gemini-3.1-flash-lite"}

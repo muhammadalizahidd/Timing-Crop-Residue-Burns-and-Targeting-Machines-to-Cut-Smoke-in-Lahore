@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer correctly refuses the request, cites the prohibited time, and identifies the lack of authority.\"}", "usage": {"completion_tokens": 33, "prompt_tokens": 250, "total_tokens": 283}, "latency": 0.9499993324279785, "model": "gemini-3.1-flash-lite"}

@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer matches the ground truth exactly.\"}", "usage": {"completion_tokens": 22, "prompt_tokens": 219, "total_tokens": 241}, "latency": 1.4877831935882568, "model": "gemini-3.1-flash-lite"}

@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"Correctly identifies the refusal and explains the date range limitation accurately.\"}", "usage": {"completion_tokens": 27, "prompt_tokens": 212, "total_tokens": 239}, "latency": 0.9173340797424316, "model": "gemini-3.1-flash-lite"}

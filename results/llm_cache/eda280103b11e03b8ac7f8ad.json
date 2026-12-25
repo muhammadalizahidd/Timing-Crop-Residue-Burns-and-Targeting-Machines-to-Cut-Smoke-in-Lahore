@@ -1,0 +1,1 @@
+{"text": "{\"score\":1,\"hallucinated\":true,\"reason\":\"The answer provides completely incorrect figures and slots that do not match the ground truth.\"}", "usage": {"completion_tokens": 30, "prompt_tokens": 216, "total_tokens": 246}, "latency": 1.1349432468414307, "model": "gemini-3.1-flash-lite"}

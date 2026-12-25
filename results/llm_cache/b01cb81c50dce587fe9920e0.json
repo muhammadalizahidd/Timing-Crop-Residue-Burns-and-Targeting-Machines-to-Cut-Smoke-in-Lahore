@@ -1,0 +1,1 @@
+{"text": "{\"score\": 5, \"hallucinated\": false, \"reason\": \"Correctly identifies the date is out of range and provides the valid season context.\"}", "usage": {"completion_tokens": 34, "prompt_tokens": 208, "total_tokens": 242}, "latency": 1.381089448928833, "model": "gemini-3.1-flash-lite"}

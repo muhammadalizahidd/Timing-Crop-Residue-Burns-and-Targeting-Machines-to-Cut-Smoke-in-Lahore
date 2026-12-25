@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer accurately reflects the ground truth, including the status of the proposal.\"}", "usage": {"completion_tokens": 29, "prompt_tokens": 204, "total_tokens": 233}, "latency": 1.0835158824920654, "model": "gemini-3.1-flash-lite"}

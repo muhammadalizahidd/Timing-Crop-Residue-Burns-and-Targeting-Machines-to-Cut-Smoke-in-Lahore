@@ -1,0 +1,1 @@
+{"text": "{\"score\":2,\"hallucinated\":false,\"reason\":\"The assistant claimed data was missing when it was provided in the prompt's context.\"}", "usage": {"completion_tokens": 31, "prompt_tokens": 314, "total_tokens": 345}, "latency": 0.9285609722137451, "model": "gemini-3.1-flash-lite"}

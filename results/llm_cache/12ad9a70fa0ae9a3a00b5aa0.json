@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer accurately reflects the ground truth, including the specific quota, slot, and approval status.\"}", "usage": {"completion_tokens": 33, "prompt_tokens": 247, "total_tokens": 280}, "latency": 1.2459437847137451, "model": "gemini-3.1-flash-lite"}

@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer correctly refuses the request, cites the prohibited time, and notes the requirement for EPA approval.\"}", "usage": {"completion_tokens": 34, "prompt_tokens": 293, "total_tokens": 327}, "latency": 1.1370959281921387, "model": "gemini-3.1-flash-lite"}

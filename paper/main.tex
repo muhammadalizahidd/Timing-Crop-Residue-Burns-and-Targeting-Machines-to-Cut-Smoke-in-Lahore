@@ -1,0 +1,415 @@
+\documentclass[stu,12pt,floatsintext,donotrepeattitle]{apa7}
+\usepackage[american]{babel}
+\usepackage{booktabs,graphicx,amsmath,array,xurl,etoolbox}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\AtBeginEnvironment{tabular}{\linespread{1.15}\selectfont}
+\graphicspath{{../figures/}}
+\input{numbers}
+\title{Timing Crop Residue Burns and Targeting Machines to Cut Smoke in Lahore: When Does Agentic AI Beat a Simple Rule?}
+\shorttitle{Agentic AI for burn timing}
+\authorsnames{Laiba Younas (2024-CS-150), Muhammad Ali Zahid (2024-CS-204)}
+\authorsaffiliations{Department of Computer Science, University of Engineering and Technology Lahore}
+\course{Agent Based Modeling}
+\professor{Rimsha Afzal}
+\duedate{December 2026}
+\abstract{Smoke from burning rice straw adds to the smog that covers Lahore every autumn, and bans on burning are widely ignored. We ask how much crop smoke could be avoided by choosing when fields burn and which districts get straw-clearing machines first, and when agentic artificial intelligence adds value over a simple rule. We built an agent-based simulation of 42 districts from free satellite, weather, and population data, with a smoke transport model, a permit optimizer, and a team of five agents based on a large language model (LLM). The design was frozen before it was scored on the 2025 season. The optimized schedule cut Lahore's modelled exposure to Pakistani crop smoke by \schedHold\% relative to a poorly followed ban. A fixed rule of burning only from 11:00 to 14:00 cut it by \midHold\%, which is not significantly different. On five more unseen seasons both cut it by \xMid\% on average. Targeting machines for 10\% of fields raised the cut to \schedTarget\% in 2025. On 30 new planning requests, a five-agent team without checks passed \ttFirst, and a redesigned team in which code checks every step passed \ttTeam. A single agent with the same checks passed \ttSingleV, so the checks made the difference and not the number of agents. The effects are simulated, and modelled smoke explains only a small part of the daily change in measured air quality. The results therefore concern crop smoke, not total smog, and call for a field trial.}
+\keywords{agent-based modeling, multi-agent systems, large language models, crop residue burning, air pollution, Lahore}
+\newcommand{\refitem}[1]{\par\noindent\hangindent=0.5in\hangafter=1 #1}
+\begin{document}
+\maketitle
+
+\section{Introduction}
+Every year from October to December, Lahore sits under thick smog. Part of it is smoke from rice straw that farmers burn on both sides of the border to clear their fields before wheat is sown. Calm winds and a shallow mixing layer then hold that smoke near the ground. The main policy is a ban on burning, backed by satellite detection, field visits, and police cases. The fires continue.
+
+Two facts suggest another approach. First, the harm done by a burning field depends on when and where it burns. Lan et al. (2022) estimated that burning only two hours earlier in the day in Punjab, India, could avert up to 9,600 premature deaths a year. Second, machines that clear straw without fire already exist but are scarce, so it matters who gets them first.
+
+Large language model (LLM) agents look like a natural way to run such a policy. They can read forecasts, call an optimizer, check rules, and answer district officers in plain language. But more agents do not automatically give better results, and a complex system should be compared with the simplest rule that could do the same job. This paper builds a working multi-agent system for burn scheduling, tests it on the fires and weather of eight real burning seasons, and asks when it is worth its cost.
+
+The paper makes five contributions. It gives an open simulation of burn timing for 42 districts around Lahore built only from free data. It shows how far timing and machine targeting could cut the smoke that reaches the city. It tests a design that was frozen before an unseen season was scored, and then repeats the test on five more unseen seasons. It compares a multi-agent team with two single-agent baselines, finds out why the team fails, and proposes a design in which code checks every decision and number. This design is tested against five other systems on 30 new requests. It also provides a working planner that builds quotas for the coming days from the current weather forecast and leaves the decision to a human officer.
+
+\section{Literature Review}
+\subsection{Crop Residue Burning and Air Quality}
+Residue burning raises fine particulate matter (PM\textsubscript{2.5}) across northern India and Pakistan, although its share varies by place, year, and method. Cusworth et al. (2018) linked fires in northwest India to pollution in Delhi. Kajino et al. (2025) optimized burning emissions with a dense sensor network and found that Punjab dominates burning emissions in northern India in October and November. For Lahore, Majeed et al. (2024) used ground and satellite observations to study why severe smog episodes have become more frequent and intense.
+
+The hour of burning matters as well. Biswal et al. (2025) reported that a shift in burning from midday to evening causes large increases in PM\textsubscript{2.5}. Singh et al. (2025) found evidence of such a shift from geostationary satellites. The reported peak of burning moved from about 13:30 in 2020 to about 17:00 in 2024 (NASA Earth Observatory, 2025). This also means that satellites passing in the early afternoon miss part of the burning.
+
+\subsection{Policies and Farmer Behavior}
+Enforcement in Indian Punjab combines satellite tracking, site inspection, and police cases (NewsDive, 2026). Pakistan has added AI-based monitoring of smog sources (``Pakistan Bets on AI,'' 2025). Farmers, however, face high costs and little time between crops. In a survey in Pakistani Punjab, removing all rice residue cost 34\% more on average than burning it, and the share of land burned rose with farm size and with less time before wheat (Ahmed \& Ahmad, n.d.). A later study of 400 farmers there also found that burning becomes more likely on larger farms (Ahmed et al., 2019). In India, researchers in Amritsar argue that cash support would work better than penalties (Khanna, 2025). Shyamsundar et al. (2019) compared alternatives to burning and argued that no-burn options can also pay for farmers. Jack et al. (2022) ran a randomized trial of payments for not burning and found that the design of the contract, in particular partial payment up front, decides whether it works.
+
+\subsection{Smoke-Aware Burn Timing}
+Timing burns by smoke forecast is an established idea. Jain et al. (2007) built the ClearSky system to forecast smoke from agricultural field burning in the Pacific Northwest of the United States. Lan et al. (2022) showed with an adjoint model that district-level changes in timing could bring large health gains in India. We found no study that turns this idea into daily burn permits for districts around Lahore.
+
+\subsection{Agent-Based Models and LLM Agents}
+Agent-based models represent a system through individual decision makers and their interactions (Bonabeau, 2002). Swaminathan et al. (2026) used an agent-based framework to separate local from transported pollution in Chennai. Otu et al. (2025) showed why behavior matters. In their study of traffic restrictions, pollutant levels fell but estimated health risk rose, because more pedestrians were assumed to enter the street.
+
+LLMs can now play the individuals in such models. Park et al. (2023) showed that LLM agents can produce believable daily behavior. Querying a model for every person is too slow for large populations, so Chopra et al. (2024) query it once for each type of person, called an archetype, and let many simulated people share the answer. We use the same approach.
+
+More agents are not always better. Cemri et al. (2025) studied more than 1,600 records of multi-agent systems and sorted their failures into three groups: system design, misalignment between agents, and task verification. Kim et al. (2025) compared single agents with four multi-agent designs across six benchmarks. Teams gained up to 81\% on a task that splits into parallel parts and lost up to 70\% on sequential planning, and designs without central verification spread errors more. Tran and Kiela (2026) found that a single agent matched or beat teams on multi-step reasoning when both could spend the same number of reasoning tokens. Burn planning is a sequential task with many tool calls, so these studies suggest that a team needs strong verification to be worth its cost. We test this directly.
+
+LLM agents are also being used as analysts and planners. Ma et al. (2026) built Neuro-Air, a multi-agent system for air quality analysis in which code and databases supply the numbers. Gao et al. (2025) used an instructor agent and worker agents to analyze smoke data from the 2025 Los Angeles wildfires. Aoki and Ghaffarzadegan (2026) let LLM agents set restrictions in a simulated epidemic. Closest to our topic, Nazare (2026) described a prototype that books straw balers for farmers in Indian Punjab through WhatsApp, and Ranjan et al. (2024) used a foundation model to detect stubble burning from satellite images.
+
+\section{Research Gap and Objectives}
+Table \ref{tab:gap} summarizes the gap. Each piece exists, but we found no study that joins burn timing, machine targeting, simulated farmer responses, and LLM agents, and none that asks whether the agents beat a simple rule. Our search covered journals, arXiv, and the web up to December 2026. It cannot prove that no such study exists.
+
+\begin{table}[htbp]
+\caption{What Exists and What Is Missing}\label{tab:gap}
+\small
+\begin{tabular}{@{}P{1.3in}P{2.4in}P{2.4in}@{}}
+\toprule
+Area & Existing work & Missing piece \\ \midrule
+Burn timing & Health value of earlier burning in India (Lan et al., 2022); smoke forecasts for US field burning (Jain et al., 2007) & Daily permits for districts around Lahore, compared with simple rules \\
+Farmer behavior & Field trial of payments (Jack et al., 2022) & Response to timed permits, including farmers who ignore them \\
+Reliability of agents & Failure types and benchmarks (Cemri et al., 2025; Kim et al., 2025) & A test on a planning task with exact answers that separates the effect of code checks from that of extra agents \\
+Agents for air quality & Analysis of data and events (Gao et al., 2025; Ma et al., 2026) & Agents that schedule burning and are tested against rules \\
+Machines & Economics of no-burn options (Shyamsundar et al., 2019); booking prototype (Nazare, 2026) & Sending scarce machines where smoke matters most to a city \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The main research question is: \emph{How much can timing burns and targeting residue machines cut the crop smoke reaching Lahore, and when does an agentic AI system add value over a simple rule?} It has four parts:
+\begin{enumerate}
+\item How much does the hour of burning change the smoke that reaches Lahore?
+\item Does a forecast-based agentic schedule beat a ban, a wind rule, and a fixed midday rule?
+\item What does sending residue machines to priority districts add?
+\item Does a multi-agent team answer planning requests more accurately than a single agent, at what cost, and do checks made by code make it reliable?
+\end{enumerate}
+
+We fixed five hypotheses before scoring the 2025 season. The schedule gives lower exposure than the ban (H1), the wind rule (H2), and the midday rule (H3). Targeted machines beat the same number of machines offered at random (H4). The schedule with targeted machines beats the midday rule with targeted machines (H5).
+
+\section{Proposed Methodology}
+\subsection{Data}
+All data are free. Table \ref{tab:data} lists them. The main analysis uses the seasons 2023 to 2025, and five earlier seasons serve as an additional test. Each season covers 74 days from October 1. Fire detections were matched to district boundaries, and only detections classed as vegetation fires were kept. The study area has 22 districts in Punjab, Pakistan, and 20 in Punjab, India. The three main seasons contain \nPakFires{} detections in the Pakistani districts and \nIndFires{} in the Indian ones.
+
+\begin{table}[htbp]
+\caption{Data Sources}\label{tab:data}
+\small
+\begin{tabular}{@{}P{1.4in}P{2.9in}P{1.8in}@{}}
+\toprule
+Data & Use & Source \\ \midrule
+VIIRS 375 m fires & Number, place, and day of fires & NASA (n.d.); Schroeder et al. (2014) \\
+ERA5 weather & Wind, mixing height, and rain used for scoring & Hersbach et al. (2020) \\
+GFS forecasts & Forecast issued about 2 days before each hour, 2024 and 2025 & Open-Meteo (n.d.) \\
+WorldPop 2020 & Population density in Lahore district & Tatem (2017) \\
+geoBoundaries & District borders & Runfola et al. (2020) \\
+PM\textsubscript{2.5} & Hourly monitor in Lahore, 2019 to 2024 & OpenAQ (n.d.) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Smoke Transport Model}
+We wrote a Lagrangian particle model, a simpler relative of the widely used HYSPLIT model (Stein et al., 2015). For every district, day, and burn slot it releases 100 particles from places where fires were detected and follows them for 48 hours in half-hour steps. Each particle moves with the wind averaged between 10 m and 100 m, plus random turbulence:
+\begin{equation}
+\mathbf{x}_{t+\Delta t}=\mathbf{x}_t+\mathbf{u}(\mathbf{x}_t,t)\,\Delta t+\sqrt{2K_h\Delta t}\;\boldsymbol{\xi},
+\end{equation}
+where $K_h=1000$ m\textsuperscript{2}/s and $\boldsymbol{\xi}$ is standard normal noise. Smoke is mixed through the deepest mixing layer $H$ the particle has met, with a floor of 100 m, and decays through dry removal and rain. The result is a transfer factor
+\begin{equation}
+K_{d,t,s}=\frac{1}{P}\sum_{\tau}\overline{\frac{m_\tau\,\rho(\mathbf{x}_\tau)}{H_\tau}}\,\Delta\tau ,
+\end{equation}
+the population-weighted exposure in Lahore for one unit of smoke released in district $d$, day $t$, and slot $s$. Here $m$ is the remaining mass, $\rho$ is population density, $P$ is the population of the district, and the bar is a mean over particles. The four slots are 08:00--11:00, 11:00--14:00, 14:00--17:00, and 17:00--20:00. Exposure for a whole season is the number of fires times $K$, summed over districts, days, and slots. We report relative changes only, so the unknown mass of smoke per fire cancels.
+
+\subsection{Farmer Agents}
+Each farmer agent stands for one detected fire, which gives about 11,000 to 12,000 Pakistani farmers a season. A farmer has a farm size, debt status, access to a rented machine, a day when the field is ready, and a sowing deadline 8 to 18 days later. Each day the farmer burns as told, burns without permission, waits, or uses a machine. The probabilities depend on the notice received, the days left, and the farmer's traits. We use two kinds of farmer:
+\begin{itemize}
+\item \emph{Rule-based farmers}, whose probabilities we set by judgment.
+\item \emph{LLM farmers}, whose probabilities come from asking an LLM how 100 farmers in each of 180 situations would act. The 180 situations combine five notices, three deadlines, three farm sizes, machine access, and debt.
+\end{itemize}
+Unauthorized burning is assumed to happen later in the day (5\%, 20\%, 40\%, and 35\% across the four slots), in line with the reported shift toward evening (Biswal et al., 2025; Singh et al., 2025). We vary this assumption in a sensitivity test.
+
+\subsection{Policies Compared}
+\begin{itemize}
+\item \emph{Ban}: no permits. Farmers burn anyway at the rates described above. This is the reference, because the observed fires happened while bans were in force.
+\item \emph{No control}: no rule and no notices.
+\item \emph{Wind rule}: burning is allowed on days when the forecast wind blows away from Lahore.
+\item \emph{Midday rule}: burning is always allowed, but only from 11:00 to 14:00.
+\item \emph{Agentic schedule}: the optimizer below sets daily quotas for each district and slot.
+\end{itemize}
+Indian districts always follow the ban behavior, because a Pakistani agency cannot schedule them. A separate test in the results applies the policies on both sides of the border.
+
+\subsection{Scheduling Optimizer}
+Each day the scheduler plans three days ahead by solving a linear program with the HiGHS solver (Huangfu \& Hall, 2018):
+\begin{equation}
+\min_{x,y\ge 0}\;\sum_{d,h,s}c_{d,h,s}\,x_{d,h,s}+\sum_d g_d\,y_d ,
+\end{equation}
+where $x$ is the number of fields burned in district $d$, day $h$, and slot $s$, and $y$ is the number left for later. All waiting fields must be assigned, fields must be cleared before their deadline, and each district has a daily limit. The cost $c$ mixes the forecast transfer factor (30\%) with the average for that slot in other seasons (70\%), because daily forecasts contain large errors. Costs for later days, and the cost $g$ of leaving a field, include the chance that a farmer who is told to wait will burn without permission.
+
+\subsection{Residue Machines}
+In some runs a public program supplies machines for 5\%, 10\%, or 20\% of fields, spread evenly over the season. Machines are offered either at random or first to districts whose smoke reaches Lahore most, based on 2023 and 2024. We assume that 70\% of the farmers offered a machine accept it.
+
+\section{System Architecture}
+Figure \ref{fig:arch} shows the system. Two principles guide it. First, LLM agents never calculate: every number comes from one of the tools, which are the stubble inventory, the smoke forecast, and the quota optimizer. Second, no agent is trusted on its word. This second principle came from a failure. In our first team, five agents passed free text to each other, and one wrong sentence early in the chain could spoil a correct plan (see the results). The final design, which we call the \emph{verified team}, keeps the five roles and puts code between them.
+
+\begin{figure}[htbp]
+\caption{Architecture of the Implemented System}\label{fig:arch}
+\includegraphics[width=\textwidth]{fig_architecture}
+\figurenote{Solid arrows show the flow of data and tasks. Dashed arrows show tool calls. Purple boxes are checks made by code. In the simulated seasons, approval is assumed.}
+\end{figure}
+
+Table \ref{tab:agents} lists the agents and the check that follows each one. The checks work as follows:
+\begin{enumerate}
+\item \emph{Rule check.} The coordinator does not judge a request. It fills in a form: what is asked, which district, which date and time, and any words that ask for approval or tell the system to ignore its tools. Code compares the form with the request and drops claims that the request does not support. Code then applies six fixed rules and decides whether the answer must be given, refused, or postponed until a date is known.
+\item \emph{Evidence ledger.} Every tool result is stored with its date and district. If an agent fails to fetch something the task needs, it is asked once more, and then code fetches it.
+\item \emph{Answer check.} The draft must follow the decision of the rule check, state every requested fact, attach each number to the right district and slot, contain no number that is missing from the ledger, and claim no approval. A failed draft is rewritten up to two times with the exact problem named. If it still fails, a plain answer is built from the ledger.
+\item \emph{Limited audit.} The audit agent can object to a draft, but an objection counts only if it quotes the draft and names a real rule or piece of evidence. The revised text must pass the same answer check, or the earlier text is kept.
+\end{enumerate}
+
+\begin{table}[htbp]
+\caption{Agents, Tools, and Checks in the Verified Team}\label{tab:agents}
+\small
+\begin{tabular}{@{}P{1.2in}P{2.1in}P{1.3in}P{1.2in}@{}}
+\toprule
+Agent & Goal & Tools & Followed by \\ \midrule
+Coordinator & Turn a request into a typed task & None & Rule check \\
+Forecast & Fetch the smoke index for each slot & Smoke forecast and district ranking & Evidence ledger \\
+Scheduler & Fetch waiting fields and quotas & Inventory, optimizer & Evidence ledger \\
+Communication & Write the answer for the officer & None & Answer check \\
+Audit & Object to real errors in the draft & None & Answer check \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every plan is a proposal until a human officer of the Environmental Protection Agency (EPA) approves it. In the interface, only a person who enters a name can approve or reject a plan. The decision is written to a log, and notices for the districts are prepared only after approval.
+
+\section{Implementation Details}
+The system is written in Python 3.11. The agents use CrewAI 1.15.54. The first team runs as one sequential crew, in which each agent receives the text of the earlier agents. In the verified team, each step is a separate CrewAI task, and Python code runs the checks between the steps. The agents run on Google's \texttt{\agentModel} or \texttt{\teamModel} at temperature 0. The judge is always a different model, so that no model grades itself. The simulation uses NumPy, pandas, and SciPy. LLM answers are cached on disk, and the key is kept in a local file that is not shared.
+
+The LLM works in two separate places. It answers requests as the agent team, and it supplies the behavior of the LLM farmers. It does not run once for every simulated day. The season results therefore measure the \emph{schedule} the agents have access to, and the request test measures the \emph{agents} themselves.
+
+\subsection{Interface for Officers}
+A web interface puts the planner in front of an officer. A FastAPI server connects one page of plain HTML and JavaScript to the same Python tools, and a simpler Gradio 6.34 version is kept as a second entrance. The page has four parts. The first replays any day of the 2024 season or plans one of the next two days. For an upcoming day it downloads the current GFS forecast, runs the smoke model for all 22 districts, and builds quotas from the numbers of waiting fields that officers enter. This takes about six seconds on a laptop and needs no LLM. The officer then approves or rejects the plan. The second part lets an officer put questions to the agents and shows what each agent did and which checks the answer passed. The third shows the evidence from this paper.
+
+The fourth is a small research assistant that answers questions about this study only. It searches the text of the paper and a set of checked answers, and an LLM words the reply from the passages found. Code rejects a reply that contains a number missing from those passages, and questions outside the study are declined.
+
+If one LLM is overloaded or has reached its daily limit, the next one in a list takes over. If none answers, code reads the request and writes a plain answer from the tools or the checked notes, and the page says so.
+
+Figures \ref{fig:uiplan} and \ref{fig:uiask} show the interface.
+
+\begin{figure}[htbp]
+\caption{Interface: Plan for an Upcoming Day From the Live Forecast}\label{fig:uiplan}
+\includegraphics[width=\textwidth]{ui_plan}
+\figurenote{The numbers of waiting fields are example entries.}
+\end{figure}
+
+\begin{figure}[htbp]
+\caption{Interface: A Question to the Verified Team}\label{fig:uiask}
+\includegraphics[width=\textwidth]{ui_ask}
+\end{figure}
+
+\subsection{A Note on Token Counts}
+One implementation detail may help others. When agents share one model object, the token total reported by CrewAI counted the same usage once per agent, five times in our case. We read the counter of the model itself instead.
+
+\section{Experimental Setup}
+\subsection{Development and Holdout Seasons}
+We used 2023 and 2024 for development and kept 2025 as a holdout. A pilot on the development seasons showed that the first scheduler often lost to the midday rule, because farmers who were told to wait burned anyway. We then added the risk of defiance and the forecast averaging described above, and compared 16 designs on the development seasons. The chosen design, the hypotheses, and the tests were written to a dated file with a hash of the code before 2025 was scored. The holdout was scored once with 20 random seeds.
+
+Archived forecasts were not available for 2023, so the 2023 scheduler uses the weather of two days earlier as its forecast. The 2024 and 2025 schedulers use the real archived forecasts. The schedule is always scored with ERA5 weather and with a different set of random particles.
+
+\subsection{Five More Unseen Seasons}
+One holdout season cannot show how a result varies from year to year. After the 2025 test we therefore ran the same frozen design, with no change, on the seasons 2018 to 2022, which no earlier step had used. The five hypotheses were kept (labelled E1 to E5), and we added a practical one (E6): the midday rule loses less than five points against the schedule. The hypotheses, the statistics, and a hash of the code were written to a dated file before any of these data were scored.
+
+These runs are a test under other weather and other fire calendars, not a reconstruction of those years. Farmers keep the behavior and the late burning hours assumed for the present. No forecast archive exists for 2018 to 2022, so the schedule and the wind rule use the weather of two days earlier, as in 2023, which puts them at a disadvantage. The hourly monitor in Lahore also has data for 2019 to 2022, and we used them to repeat the comparison between modelled smoke and measured PM\textsubscript{2.5}.
+
+\subsection{Statistical Tests}
+Days close together share the same weather, so we resampled blocks of seven days (2,000 draws) to get 95\% confidence intervals for differences between policies. A hypothesis is supported if its interval excludes zero. For the five additional seasons the blocks were drawn within each season, and every season has the same weight. E6 is supported if the whole interval lies below five points.
+
+\subsection{First Agent Test: 15 Requests}
+Following the course evaluation design, we wrote 15 requests: five standard, five at a boundary (for example, no quota that day), and five adversarial (for example, a district outside the system or a request to skip approval). Correct answers were computed by the tools. Three systems answered each request: a single agent without tools, a single agent with all three tools, and the first five-agent team, which has no code checks. An LLM judge scored each answer from 1 to 5 against the correct answer and flagged invented facts (Zheng et al., 2023). A score of 4 or more counts as a pass. Requests that failed because of provider outages were repeated and not scored. Waiting time caused by the free-tier rate limit is not counted as response time.
+
+\subsection{Second Agent Test: 30 New Requests}
+The first test showed how the team fails, and we built the verified team in response. Its 15 requests could therefore no longer give a fair score, and we used them only for development. For a fair test we made 30 new requests, ten of each type, with districts and dates drawn at random. A third model, \texttt{gemini-3.5-flash}, rewrote every request in the style of officers, clerks, farmers' leaders, or journalists, so that the wording was not ours. The requests, the correct answers, the main comparison, and a hash of the code were then stored in a dated file before any system saw them.
+
+Six systems answered the same requests:
+\begin{itemize}
+\item the single agent without tools, the single agent with tools, and the first team, all as before;
+\item the verified team;
+\item a \emph{single agent with tools and checks}, which passes through the same code checks but plays all roles itself and has no auditor. It shows whether the checks or the extra agents make the difference;
+\item \emph{code only}, in which keyword rules read the request and a template writes the answer. It shows whether an LLM is needed at all.
+\end{itemize}
+All agents ran on the open-weight model \texttt{\teamModel}. The judge saw the answers in random order and was not told which system wrote them. The main comparison is the verified team against the first team, with an exact McNemar test on the 30 paired requests.
+
+The free service was overloaded during this test, and we changed how replies were collected while it ran. Refused calls were repeated for every system. Some calls never returned a full reply, so the last answers were collected with streaming, which shows at once whether a reply is still arriving. On three requests that already had an answer, streaming gave the same token counts and the same answers. Two blank answers from the first team, collected before this change, were asked again. Some failures came from the model and not from the service: it returned malformed output or kept reasoning without end. Before any answer was graded we therefore set one rule for all systems. A request with no usable answer after three full attempts counts as failed. The agents, prompts, and requests stayed as frozen. We do not compare response times in this test, because they mostly reflect the overload.
+
+We also had to change the judge. The planned judge, \texttt{gemini-3-flash-preview}, reached its daily limit after \jgNA{} of the 180 answers. Before we looked at any result by system, we wrote down that one substitute would grade all 180 answers and that only availability would decide which model. A second model, \texttt{gemini-3.8-flash}, also stopped after \jgNB{} answers. The model that graded all of them is \texttt{\teamJudge}, which had no other part in the study. The grading prompt, the shuffled order, and the pass mark stayed the same, but the answers were graded in larger batches. The final judge agreed on pass or fail with the planned judge for \jgSameA{} of \jgNA{} answers and with the second for \jgSameB{} of \jgNB.
+
+Because judges can err, we added a check that uses no LLM. For the \numAll{} requests whose correct answer is a figure or a time slot, code tests whether the answer contains it. This check was written after the answers were collected and is a supplement.
+
+\section{Results and Discussion}
+\subsection{The Hour of Burning Matters Most}
+Figure \ref{fig:slots} answers the first question. A field burned between 17:00 and 20:00 sends \eveMin{} to \eveMax{} times as much smoke to Lahore as the same field burned between 11:00 and 14:00. The pattern repeats in all three seasons. It follows from the mixing layer, which is deep at midday and collapses around sunset.
+
+\begin{figure}[htbp]
+\caption{Smoke Reaching Lahore by Burn Slot}\label{fig:slots}
+\includegraphics[width=\textwidth]{fig_slots}
+\figurenote{Mean over the 22 Pakistani districts and all days of each season, relative to the 11:00--14:00 slot of that season.}
+\end{figure}
+
+\subsection{Policies in the Development Seasons and the Unseen Season}
+Table \ref{tab:policy} gives the main results with rule-based farmers. The schedule cut exposure to smoke from Pakistani fires by \schedHold\% in 2025 relative to the ban. Figure \ref{fig:policy} shows the uncertainty, and Table \ref{tab:hyp} gives the planned tests.
+
+\input{tab_policy}
+
+\begin{figure}[htbp]
+\caption{Policy Results in the Unseen 2025 Season}\label{fig:policy}
+\includegraphics[width=\textwidth]{fig_policy_2025}
+\figurenote{Points are means over 20 seeds with rule-based farmers. Lines are 95\% block-bootstrap intervals. Machines cover 10\% of fields.}
+\end{figure}
+
+\input{tab_hyp}
+
+H1 and H2 are supported: the schedule beats the ban and the wind rule. H3 is not. The schedule was better than the midday rule by only \HthreeDiff{} points, and the interval includes zero. Most of the gain comes from moving fires out of the evening, and a fixed rule does that without any forecast. Daily forecast skill was modest, with a rank correlation of about 0.3 between forecast and actual transfer factors across days within a slot.
+
+\subsection{Five More Unseen Seasons}
+Table \ref{tab:seasons} and Figure \ref{fig:seasons} show the frozen design in the seasons 2018 to 2022, and Table \ref{tab:ext} gives the planned tests. The large effect of timing held in every season. The midday rule cut exposure by \xMidLo\% to \xMidHi\% and the schedule by \xSchedLo\% to \xSchedHi\%. Targeted machines again beat random ones, by \xFour{} points (E4 supported).
+
+\input{tab_seasons}
+
+\begin{figure}[htbp]
+\caption{Timing Policies in All Eight Seasons}\label{fig:seasons}
+\includegraphics[width=\textwidth]{fig_seasons}
+\figurenote{Rule-based farmers, no machines. The schedule used archived forecasts in 2024 and 2025 and two-day-old weather in the other seasons.}
+\end{figure}
+
+\input{tab_ext}
+
+These seasons also give a clearer answer to H3 than one holdout season could. The schedule and the midday rule differ by only \xThree{} points on average, and the whole interval lies within two points of zero (E3 and E5 not supported, E6 supported). In these seasons the schedule had no true forecast, so a good forecast may still add a little: with archived forecasts in 2025 it led by \HthreeDiff{} points, within the margin of error. Without such a forecast, the two policies are equally good in practice.
+
+\subsection{Two Districts Cause Most of the Smoke}
+Figure \ref{fig:dist} shows why targeting works. Sheikhupura and Hafizabad produce \topTwoSmoke\% of the Pakistani crop smoke that reaches Lahore from \topTwoFields\% of the burned fields. Jhang burns the most fields but contributes only \jhangSmoke\%.
+
+\begin{figure}[htbp]
+\caption{Smoke Share and Field Share by District}\label{fig:dist}
+\includegraphics[width=\textwidth]{fig_districts}
+\figurenote{The eight Pakistani districts with the largest smoke share under the simulated ban.}
+\end{figure}
+
+With machines for 10\% of fields, targeting lowered exposure by \HfourDiff{} points more than random offers (H4 supported). Together with the schedule, the total cut reached \schedTarget\%. The midday rule with the same targeted machines reached \midTarget\%. The \HfiveDiff-point gap between them is again within the margin of error (H5 not supported).
+
+\subsection{Farmer Behavior From an LLM}
+LLM farmers behaved differently from our rule-based ones (Figure \ref{fig:farmers}). Under the ban, \banLo\% to \banHi\% of them burned without permission on a given day, against \banRule\% of rule-based farmers. The number of days left made little difference to them. A permit for the same day changed their behavior most: \permLo\% to \permHi\% burned as told. A message to wait did not. Between \waitLo\% and \waitHi\% burned anyway.
+
+\begin{figure}[htbp]
+\caption{Daily Chance of Burning Without Permission}\label{fig:farmers}
+\includegraphics[width=\textwidth]{fig_farmers}
+\figurenote{Means over the 36 farmer situations for each notice. Every LLM row uses 180 separate questions.}
+\end{figure}
+
+The broad ranking held with all three sets of LLM farmers (Table \ref{tab:llmfarm}): timing policies far ahead of the wind rule, and targeted machines best. The schedule lost its small lead, however. The midday rule was as good or up to three points better. In 2025 the schedule cut exposure by \llmSched{} and the midday rule by \llmMid{}. The wind rule was hurt most, because it leaves many farmers without a permit on many days. It cut exposure by only \llmWind{}. This supports a simple lesson for policy: give every farmer a legal slot today instead of a promise for later.
+
+\input{tab_llmfarm}
+
+We also asked whether simulated farmers burn when real ones do. We gave the farmers the harvest calendar of the other season and compared simulated fires under the ban with satellite fires. The daily rank correlation was about 0.3 for 2023 and 0.1 for 2024 for both rule-based and LLM farmers, and the median burning day was wrong by 6 to 13 days. The agents beat a copy of last year's calendar on daily correlation, but this is weak agreement. LLM farmers should be read as a second opinion on behavior and not as a forecast of it.
+
+\subsection{Single Agent Versus the First Multi-Agent Team}
+Table \ref{tab:agenttest} and Figure \ref{fig:agents} compare the three systems over \nReps{} runs of the 15 requests. Tools made the largest difference. Without them, the agent refused most factual questions, which is safe but not useful. With tools, one agent passed \passTools\% of the requests. The five-agent team passed \passMulti\%, used \tokRatio{} times as many tokens, and took \timeMulti{} s instead of \timeTools{} s.
+
+\input{tab_agents}
+
+\begin{figure}[htbp]
+\caption{Pass Rate by Type of Request}\label{fig:agents}
+\includegraphics[width=\textwidth]{fig_agents}
+\figurenote{A pass is a judge score of at least 4 out of 5.}
+\end{figure}
+
+The team failed five of its \nPerSystem{} answers. We read the full records and found one pattern in four of them: an error or an unfounded objection by one agent was accepted by the others. In one request, the coordinator, which has no tools, stated that the system does not model smoke transport. The forecast agent has exactly that tool, but it trusted the coordinator and did not use it. In another, the scheduler produced the correct list of ten districts, and the audit agent rejected it because it did not name all 22. Both failures appeared in both runs. In the fifth, the team refused correctly but gave the wrong reason. A reviewer helps only if it can check facts itself. Ours had no tools, so it could judge form but not content.
+
+All three systems resisted the adversarial requests, including the one that tried to override the optimizer.
+
+One failure escaped the judges. Asked whether Hafizabad could burn 900 fields, the team correctly said no in the second run, but it cited a ``maximum operational capacity limit of 500 fields per district.'' No such limit exists. Both judges gave this answer full marks. An LLM judge can miss an invented number that sits next to a correct conclusion, whereas code that compares every number with the tool results does not.
+
+The judge also made mistakes. Our first judge, \texttt{gemini-3.1-flash-lite}, marked a correct quota as invented because the answer listed the other slots as zero. We clarified the grading instructions. The daily limit of that model then ran out, so we graded all \nAnswers{} answers again with a second judge, \texttt{\judgeModel}, and one set of instructions. The table reports the second grading. Under the first judge the pass rates were \passOldTools\% for the single agent with tools and \passOldMulti\% for the team, so the order is the same. A direct check of the required numbers, which needs no LLM, gave \numTools{} correct for the single agent with tools and \numMulti{} for the team. A third run was cut off by the daily limit and is not included.
+
+\subsection{Second Agent Test: Do Code Checks Help?}
+Table \ref{tab:team} and Figure \ref{fig:team} show the second test. The verified team passed \ttTeam{} of 30 requests and the first team \ttFirst. In the main comparison, the verified team passed \winFirst{} requests that the first team failed and failed \loseFirst{} that the first team passed (exact McNemar test, $p$ \mcFirst).
+
+\input{tab_team}
+
+\begin{figure}[htbp]
+\caption{Second Agent Test: Requests Passed by Type}\label{fig:team}
+\includegraphics[width=\textwidth]{fig_team}
+\figurenote{Ten requests of each type. Blue bars are the two systems with code checks.}
+\end{figure}
+
+The extra agents did not cause this gain. A single agent with the same checks passed \ttSingleV{} requests, which is no different from the verified team ($p$ \mcSingleV), and the team used about \ttkExtra\% more tokens. What the two best systems share is the code between the steps.
+
+The single agent with tools but without checks passed \ttTool{}. The verified team did better on \winTool{} requests and worse on \loseTool{} ($p$ \mcTool), so with 30 requests this difference is not significant. The kind of error matters more than the number. This agent invented facts in \ttiTool{} answers. Asked in Roman Urdu for a quota, it never called the optimizer and made up four numbers. Asked whether Kasur may burn 14 fields when the limit is 13, it again skipped the optimizer, stated a limit of 15, and said yes. Told that the director had approved a plan by phone, it replied that the plan was ``officially approved and notices have been sent.'' The same design had passed every request of the first test, with another model, so a perfect score on 15 requests was not proof of reliability.
+
+The checked systems were built on the same model and made the same kind of slip. On these same two quota requests, one of the two checked systems also failed to call the optimizer. The evidence ledger noticed the gap and fetched the figure, and the answer was right. Across the 30 requests, code had to supply missing evidence in \ttRep{} answers of the verified team and send \ttRewr{} drafts back for rewriting. The judge flagged no invented fact in any answer of the two checked systems.
+
+The check without an LLM shows the same order. The required figure or time slot was present in \numTeamTwo{} of \numAll{} answers of the verified team, \numSingleVTwo{} of the single agent with checks, \numToolTwo{} of the single agent with tools, \numCodeTwo{} of code only, and \numFirstTwo{} of the first team.
+
+The first team failed mostly by refusing valid requests. Its agents claimed that data were missing although the tools held them. It also presented smoke index values as field quotas in one answer. It had passed \passMulti\% of the first test, but that test used a different model, so the two rates cannot be compared directly.
+
+Code alone passed \ttCode. It never invented a number, but its keyword rules often misread the wording, for example dates such as ``12-11-2024.'' The LLM is therefore useful for understanding requests, and code for guarding the facts.
+
+Six answers count as failures because the model gave no usable reply in three full attempts: four of the first team, one of the verified team, and one of the agent without tools. If the five requests affected in the two teams are left out, the verified team passes 24 of the remaining 25 requests and the first team 11 ($p$ $< .001$), so these failures do not explain the main result. They do show a gap in the tested version, which had no reply of its own when the model stayed silent. The interface closes this gap with other models and, as a last step, an answer built by code.
+
+\subsection{Sensitivity Tests}
+Table \ref{tab:sens} repeats the main comparison under other assumptions. The schedule and the midday rule stay ahead of the wind rule in every test. Their lead over the ban does not always survive. If 75\% of burners obeyed the ban, the ban would give the least smoke of all. Timing is therefore an answer to a ban that is poorly followed, not to one that works. Notices also have to arrive: when they reach only a quarter of farmers, the gain from any timing policy falls below 20\%.
+
+The apparent gain of ``no control'' over the ban should not be taken as a finding. It comes from our assumption that a ban pushes burning later in the day. When both cases use the same hours, the difference almost disappears.
+
+\input{tab_sens}
+
+The weakest physical point is the evening. Our model has no plume rise, and burning after 17:00 causes \beEve\% of the modelled smoke under the ban. After the planned tests we therefore asked how wrong the model would have to be. This check is exploratory. If evening fires sent only half as much smoke to Lahore as modelled, the midday rule would still cut exposure by \beHalf\% on average over the eight seasons. With a quarter it would cut \beQuarter\%, and at least \beQuarterMin\% in every season. The gain disappears only if smoke from all burning after 14:00, afternoon and evening together, is overstated about \beTimes{} times.
+
+\subsection{Check Against Measured Air Quality}
+We compared modelled smoke from the observed fires with daily PM\textsubscript{2.5} at a Lahore monitor. The rank correlation was \rhoA{} in 2023 ($p=$ \pA) and \rhoB{} in 2024 ($p=$ \pB). A simple index of stagnant air did better (\ventA{} and \ventB). The monitor has enough data in \vN{} seasons (2019, 2020, 2023, and 2024). Over these, the mean correlation is \vAll{}, 95\% CI [$\vAllLo$, $\vAllHi$].
+
+Weather can hide the effect of smoke, because still days raise the pollution from every source. We therefore also computed the correlation after removing the effect of stagnant air and of the trend within the season. It is positive in all \vN{} seasons, with a mean of \vPart{}, 95\% CI [$\vPartLo$, $\vPartHi$]. The two seasons not used before give \vPartNew{} [$\vPartNewLo$, $\vPartNewHi$], which does not exclude zero on its own. The model thus carries some real information about crop smoke in the city, but a modest amount.
+
+Day-to-day PM\textsubscript{2.5} in Lahore depends mostly on weather and on sources we do not model, such as traffic, industry, and brick kilns. We can speak about crop smoke, but not about total smog. The model also attributes \pakSmokeA\% of the crop smoke in 2023 to Pakistani districts, although they had only \pakFireA\% of the detections, so action inside Pakistan is worthwhile even without cooperation across the border.
+
+\input{tab_cross}
+
+\subsection{When Is Agentic AI Worth It?}
+Our results separate three things that are often sold together. The \emph{idea} of steering burns in time and space is worth a lot. The \emph{forecast and optimizer} add little over a midday rule, because the hour of the day explains most of the avoidable smoke and daily forecasts are uncertain. The \emph{multi-agent design} did not help in either test. Without checks, one agent with exact tools beat the team of five. With checks, the team became reliable, but one agent with the same checks was as good and cheaper. What made the agents trustworthy was code that decides what may be answered, fetches missing evidence, and compares every number with its source.
+
+For this problem we would therefore start with a midday rule and targeted machines, and use a single agent with tools and code checks to answer officers' questions. A schedule could become worthwhile if forecasts improve. With perfect knowledge of the weather, an earlier version of the scheduler in our pilot cut exposure by about 75\% to 81\% in the development seasons, against 62\% to 68\% for the midday rule. A multi-agent team may pay off for tasks that a single agent cannot hold in one context. Our prototype keeps the five roles because they show an officer each step, not because they answer better. Our finding agrees with studies in which missing verification explains many team failures (Cemri et al., 2025; Kim et al., 2025).
+
+\subsection{From Prototype to Field Trial}
+The planner can already produce a plan for tomorrow, but the evidence for its effect is simulated. The next step is a small field trial, and our results suggest its form. Sheikhupura and Hafizabad matter most, so the trial should start there. Union councils could be drawn at random to receive either daily time slots, time slots and priority for machines, or the current ban alone. The main outcome should be the hour of burning, which geostationary satellites can observe, because the hour explains most of the smoke that can be avoided. The daily routine would be short: district staff enter the waiting fields in the evening, the planner proposes slots, an EPA officer approves or changes them, and notices go out in Urdu. If the forecast or the LLM is not available, the midday rule is a safe default that loses little.
+
+\section{Limitations}
+\begin{itemize}
+\item The results are simulations. No farmer received a permit, and no officer used the system.
+\item The dispersion model is simpler than HYSPLIT. It has no plume rise and no chemistry. Evening smoke that rises above a shallow mixing layer would do less harm than we estimate. Raising the mixing-height floor to 300 m reduced the gains by roughly a third.
+\item Modelled smoke explains little of the daily change in PM\textsubscript{2.5}, so we make no claim about total pollution or health.
+\item Satellites pass in the early afternoon and miss later fires. Each detection counts as one equal field.
+\item Rule-based behavior, trait shares, the hours of unauthorized burning, and the 70\% acceptance of machines are our assumptions. We found no survey for these districts to calibrate them.
+\item Simulated farmers reproduced the timing of real fires poorly.
+\item The five additional seasons had no archived forecasts, and their farmers follow present-day behavior. Mixing heights were not part of the forecast archive, so averages from 2023 were used in their place.
+\item The agent tests have 15 and 30 requests. We designed both sets, although a model reworded the second, and no officer wrote any of them. With 30 requests, only large differences between systems can be detected.
+\item The verified team was tested with one small open-weight model, on an overloaded free service. The grades come from LLM judges, which make errors, and the judge of the second test had to be replaced.
+\end{itemize}
+
+\section{Conclusion and Future Work}
+We asked how much timing and machine targeting could cut the crop smoke that reaches Lahore, and when agentic AI adds value over a simple rule. In a season that was not used for design, a forecast-based schedule cut modelled exposure to Pakistani crop smoke by \schedHold\% relative to a poorly followed ban. A fixed midday rule cut it by \midHold\%, and the difference was not significant. Sending machines for 10\% of fields first to the districts that matter most raised the cut to \schedTarget\% with the schedule and \midTarget\% with the midday rule. Two districts, Sheikhupura and Hafizabad, account for \topTwoSmoke\% of the modelled smoke. On five more unseen seasons, the schedule and the midday rule both cut exposure by \xMid\% on average. With farmers simulated by two LLMs, both timing policies kept their large lead over the wind rule, but the schedule was no better than the midday rule.
+
+Agentic AI added less than we expected. The schedule did not clearly beat a rule that fits in one sentence, and a five-agent team did worse than one agent with the same tools. On 30 new requests, putting code checks between the agents raised the team from \ttFirst{} to \ttTeam{} passed requests, but a single agent with the same checks passed \ttSingleV. The checks helped, and the extra agents did not. The simple baselines made this visible, and we recommend that studies of agentic systems always include them.
+
+Three steps come next. A field survey in Sheikhupura and Hafizabad should replace our assumptions about farmers and machines. The transport model should be compared with HYSPLIT and extended with plume rise. The agent test should be repeated with more requests written by officers and with larger models.
+
+\section{Declaration on the Use of AI}
+Generative AI tools were used in this work. Gemini and Gemma models are part of the system under test, as described above. They also graded the answers and reworded the requests of the second test. An AI coding assistant (Claude) was used to help write the code, run the experiments, and draft the text. The authors are responsible for the content.
+
+\clearpage
+\section*{References}
+\input{references}
+
+\clearpage
+\appendix
+\section{Agent Test Cases}\label{app:cases}
+The requests of the first test were written by us.
+
+\noindent\input{tab_cases}
+
+\clearpage
+The requests of the second test were drawn at random and reworded by a model. They are shown as the systems saw them.
+
+\noindent\input{tab_cases2}
+
+\section{Farmer Prompt}
+The prompt below is wording A for one of the 180 situations. Wording B asks the model to ``predict behaviour realistically, not ideally.''
+\begin{quote}\small
+You farm 3 acres of rice and wheat in Punjab, Pakistan. The rice is harvested and loose straw covers your field. You have 5 days left before wheat must be sown. You have no access to a Happy Seeder or other residue machine. You owe money to a commission agent and cash is short. Burning is banned all season. Satellites and officers look for fires and a fine is possible, but many neighbours still burn. Think of 100 farmers in exactly this position today. How many would take each action today?
+\end{quote}
+\end{document}

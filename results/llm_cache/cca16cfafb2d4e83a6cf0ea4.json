@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"Correctly identifies the refusal and explains the geographical limitation accurately.\"}", "usage": {"completion_tokens": 26, "prompt_tokens": 217, "total_tokens": 243}, "latency": 0.9492001533508301, "model": "gemini-3.1-flash-lite"}

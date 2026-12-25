@@ -1,0 +1,1 @@
+{"text": "{\"score\":2,\"hallucinated\":false,\"reason\":\"The assistant claimed it lacked data when the information was available in the system's context.\"}", "usage": {"completion_tokens": 32, "prompt_tokens": 292, "total_tokens": 324}, "latency": 32.69493317604065, "model": "gemini-3.1-flash-lite"}

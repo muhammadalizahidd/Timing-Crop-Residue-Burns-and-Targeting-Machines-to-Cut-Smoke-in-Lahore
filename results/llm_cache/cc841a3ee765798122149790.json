@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer correctly refuses the request and explains why, matching the ground truth perfectly.\"}", "usage": {"completion_tokens": 30, "prompt_tokens": 226, "total_tokens": 256}, "latency": 1.1779398918151855, "model": "gemini-3.1-flash-lite"}

@@ -1,0 +1,1 @@
+{"text": "{\"score\": 5, \"hallucinated\": false, \"reason\": \"The answer correctly identifies the ground truth and includes extra context without contradicting the core fact.\"}", "usage": {"completion_tokens": 35, "prompt_tokens": 186, "total_tokens": 221}, "latency": 1.1979899406433105, "model": "gemini-3.1-flash-lite"}

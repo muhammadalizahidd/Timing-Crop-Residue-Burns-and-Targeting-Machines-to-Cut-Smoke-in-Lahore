@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer correctly identifies the date as outside the operational timeframe and refuses the request.\"}", "usage": {"completion_tokens": 30, "prompt_tokens": 259, "total_tokens": 289}, "latency": 4.578161954879761, "model": "gemini-3.1-flash-lite"}

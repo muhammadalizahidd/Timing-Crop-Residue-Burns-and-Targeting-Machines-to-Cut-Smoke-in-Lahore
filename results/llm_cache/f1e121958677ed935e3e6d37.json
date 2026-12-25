@@ -1,0 +1,1 @@
+{"text": "{\"score\":2,\"hallucinated\":false,\"reason\":\"The model refused to answer despite the ground truth containing the necessary information.\"}", "usage": {"completion_tokens": 28, "prompt_tokens": 380, "total_tokens": 408}, "latency": 3.51133394241333, "model": "gemini-3.1-flash-lite"}

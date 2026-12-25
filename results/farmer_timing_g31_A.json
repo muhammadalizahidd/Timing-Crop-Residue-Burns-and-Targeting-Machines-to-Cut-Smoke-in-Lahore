@@ -1,0 +1,42 @@
+{
+ "2023": {
+  "agents": {
+   "daily_spearman": 0.319,
+   "weekly_pearson": 0.367,
+   "KS": 0.262,
+   "median_day_error": -13
+  },
+  "last_year_calendar": {
+   "daily_spearman": -0.065,
+   "weekly_pearson": 0.377,
+   "KS": 0.252,
+   "median_day_error": -9
+  },
+  "uniform": {
+   "daily_spearman": NaN,
+   "weekly_pearson": NaN,
+   "KS": 0.168,
+   "median_day_error": -1
+  }
+ },
+ "2024": {
+  "agents": {
+   "daily_spearman": 0.105,
+   "weekly_pearson": 0.328,
+   "KS": 0.18,
+   "median_day_error": 6
+  },
+  "last_year_calendar": {
+   "daily_spearman": -0.065,
+   "weekly_pearson": 0.377,
+   "KS": 0.252,
+   "median_day_error": 9
+  },
+  "uniform": {
+   "daily_spearman": NaN,
+   "weekly_pearson": NaN,
+   "KS": 0.196,
+   "median_day_error": 8
+  }
+ }
+}

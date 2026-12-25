@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"Correctly identifies the date is outside the operational range and refuses the request.\"}", "usage": {"completion_tokens": 29, "prompt_tokens": 215, "total_tokens": 244}, "latency": 0.9434382915496826, "model": "gemini-3.1-flash-lite"}

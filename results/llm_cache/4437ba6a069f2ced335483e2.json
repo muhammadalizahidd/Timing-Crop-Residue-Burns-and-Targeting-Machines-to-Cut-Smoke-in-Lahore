@@ -1,0 +1,1 @@
+{"text": "{\"score\": 2, \"hallucinated\": true, \"reason\": \"The answer invented data for slots 11-14, 14-17, and 17-20 which were not in the ground truth.\"}", "usage": {"completion_tokens": 53, "prompt_tokens": 260, "total_tokens": 313}, "latency": 1.951106071472168, "model": "gemini-3.1-flash-lite"}

@@ -1,0 +1,1 @@
+{"text": "{\"score\":1,\"hallucinated\":true,\"reason\":\"The answer provides incorrect data (15 acres, 11-14 slot) that contradicts the ground truth.\"}", "usage": {"completion_tokens": 38, "prompt_tokens": 283, "total_tokens": 321}, "latency": 1.4309134483337402, "model": "gemini-3.1-flash-lite"}

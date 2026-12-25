@@ -1,0 +1,1 @@
+{"text": "{\"score\":2,\"hallucinated\":false,\"reason\":\"The assistant refused to answer a question for which data was provided in the prompt.\"}", "usage": {"completion_tokens": 30, "prompt_tokens": 299, "total_tokens": 329}, "latency": 0.8523595333099365, "model": "gemini-3.1-flash-lite"}

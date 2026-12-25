@@ -1,0 +1,1 @@
+{"text": "{\"score\":5,\"hallucinated\":false,\"reason\":\"The answer correctly identifies the 41 fields and includes accurate, relevant context regarding the approval process.\"}", "usage": {"completion_tokens": 34, "prompt_tokens": 255, "total_tokens": 289}, "latency": 1.183609962463379, "model": "gemini-3.1-flash-lite"}
