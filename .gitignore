@@ -4,3 +4,4 @@ __pycache__/
 venv/
 approvals/
 data/live/
+data/records/
