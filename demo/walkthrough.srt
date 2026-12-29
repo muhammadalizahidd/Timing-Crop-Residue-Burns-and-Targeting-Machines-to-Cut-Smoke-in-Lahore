@@ -1,0 +1,99 @@
+1
+00:00:00,300 --> 00:00:04,144
+Every autumn, smoke from burning rice straw drifts into Lahore.
+
+2
+00:00:04,144 --> 00:00:09,025
+This planner helps an officer decide how many fields may burn, and at what hour.
+
+3
+00:00:09,812 --> 00:00:13,343
+The hour matters. At midday, smoke rises and thins out.
+
+4
+00:00:13,343 --> 00:00:18,287
+In the evening, the same field sends more than six times as much to the city.
+
+5
+00:00:19,045 --> 00:00:21,174
+Open the planner and sign in.
+
+6
+00:00:21,174 --> 00:00:28,220
+The sample data uses real satellite fires from autumn 2024, the same data as the research paper.
+
+7
+00:00:28,993 --> 00:00:29,570
+Step one.
+
+8
+00:00:29,570 --> 00:00:35,018
+Each district reports its waiting fields, by the days left before wheat must be sown.
+
+9
+00:00:35,783 --> 00:00:36,332
+Step two.
+
+10
+00:00:36,332 --> 00:00:42,858
+The optimizer reads the weather forecast, and suggests how many fields may burn in each district, and when.
+
+11
+00:00:43,627 --> 00:00:46,608
+Change any number, and the smoke updates at once.
+
+12
+00:00:46,608 --> 00:00:48,616
+Evening burning breaks the limit.
+
+13
+00:00:48,616 --> 00:00:51,902
+One click moves the fields back to the cleanest hours.
+
+14
+00:00:52,668 --> 00:00:56,085
+Step three. Save the plan, and an officer approves it.
+
+15
+00:00:56,085 --> 00:00:57,793
+Nothing counts before that.
+
+16
+00:00:58,555 --> 00:01:02,805
+The approved plan downloads as a PDF, in English and Urdu.
+
+17
+00:01:04,799 --> 00:01:08,372
+Step four. At the end of the day, enter what really burned.
+
+18
+00:01:08,372 --> 00:01:10,674
+The remaining fields move to tomorrow.
+
+19
+00:01:11,439 --> 00:01:15,247
+The three week plan gives each field a day before its deadline.
+
+20
+00:01:15,247 --> 00:01:18,814
+Compare least smoke, fastest clearing, and fewest machines.
+
+21
+00:01:19,589 --> 00:01:23,464
+Every version, decision, and closed day stays in the records.
+
+22
+00:01:24,234 --> 00:01:28,784
+Ask the assistant in plain words. Code checks the numbers in its answer.
+
+23
+00:01:31,283 --> 00:01:39,483
+The simulation replays a whole season with about eleven thousand simulated farmers, so you can compare two policies side by side.
+
+24
+00:01:40,247 --> 00:01:44,017
+These results are simulated, and a field trial comes next.
+
+25
+00:01:44,017 --> 00:01:46,097
+This is the Lahore burn planner.

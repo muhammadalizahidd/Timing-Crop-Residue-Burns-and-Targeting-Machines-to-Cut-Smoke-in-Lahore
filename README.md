@@ -17,7 +17,7 @@ Put your key in `.env` as `GEMINI_API_KEY=...`. Never upload or share `.env`. Mo
 Then open http://127.0.0.1:7860. The front page explains the project. **Open the planner** leads to the system at `/app`.
 
 1. **First start:** create the first account. It is the EPA officer, who approves plans, sets the limits and adds other people. District staff can report, plan and close days.
-2. **Choose the workspace:** *Real days* uses the current forecast for today and the next two days. *Practice, 2024* replays autumn 2024 for training, and its records are kept apart.
+2. **Choose the workspace:** *Real days* uses the current forecast for today and the next two days. *Practice, 2024* replays autumn 2024 for training, and its records are kept apart. *Load sample data* in Settings fills either one with two past weeks: the fires are real (NASA VIIRS, autumn 2024, the paper's data set), the decisions and closings are simulated and marked as sample data. Remove it before entering real numbers.
 3. **Waiting fields:** enter or import (CSV) how many fields still have straw, by days left before sowing.
 4. **Plan:** the optimizer fills in the best plan. Change any number, and the smoke, the limit and a better option are shown at once.
 5. **Officer's decision:** approve or reject, then download the PDF in English and Urdu (needs Microsoft Edge or Google Chrome).
@@ -40,6 +40,7 @@ The free Gemini tier allows 500 requests a day per model, so do not run tests on
 | `server.py`, `src/routes.py` | Web server and its requests |
 | `src/planner.py` | Day plan and three-week plan with smoke limit, machines and deadlines |
 | `src/workspace.py`, `src/store.py` | Real and practice days, database |
+| `src/sample.py` | Sample data for both workspaces |
 | `src/advisor.py` | AI explanations, with every number checked by code |
 | `src/report_pdf.py` | Bilingual PDF |
 | `src/simlab.py` | Simulation tool. It runs `sim.py` unchanged |

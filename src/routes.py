@@ -2,7 +2,7 @@
 import json, functools, threading, time, collections, datetime as dt, numpy as np
 from fastapi import APIRouter, HTTPException, Request, Response, Depends, Query
 from pydantic import BaseModel, Field
-import planner as P, workspace as W, store, advisor, report_pdf, simlab, sim, team
+import planner as P, workspace as W, store, sample, advisor, report_pdf, simlab, sim, team
 
 r = APIRouter(prefix="/api"); GEO = {}; UR = {}          # filled by server.py
 WS = {}; WLK = threading.Lock(); CACHE = collections.OrderedDict(); CLK = threading.Lock(); TRIES = collections.defaultdict(list)
@@ -117,12 +117,14 @@ def matrix(w, d, b):
     if len(over): raise HTTPException(400, f"{P.SHOW[over[0]]}: the plan has more fields than are waiting.")
     if M.sum() > s["machines"]: raise HTTPException(400, f"The machines can clear {s['machines']} fields a day; the plan uses {int(M.sum())}.")
     return q, K, n, label, s, X, M
+def plan_body(q, X, M, k0, s, label, R):
+    return dict(burn=X.tolist(), machine=M.tolist(), k0=(k0 * 1e6).round(3).tolist(), waiting=q.sum(1).tolist(), due=q[:, 0].tolist(), budget=s["budget"], machines=s["machines"], acres=s["acres"], weather=label, smoke=pct(P.smoke(X, k0)), optimizer=dict(burn=R[0].tolist(), machine=R[1].tolist(), smoke=pct(P.smoke(R[0], k0))), midday=pct(P.smoke(P.at_midday(X), k0)), usual=pct(P.usual(X)), warnings=warnings(q, X, M, k0, s)) | (dict(sample=True) if s["sample"] else {})
 @r.post("/w/{name}/plan")
 @guard
 def save(name: str, b: PlanIn, u=Depends(person)):
     w = ws(name); d = date_of(b.day); plannable(w, d); q, K, n, label, s, X, M = matrix(w, d, b); k0 = K[:, 0]; R = recommend(w, d, q, K, label, s)
     src = "optimizer" if np.array_equal(X, R[0]) and np.array_equal(M, R[1]) else b.source if b.source in ("officer", "fast", "machines", "retimed") else "officer"
-    body = dict(burn=X.tolist(), machine=M.tolist(), k0=(k0 * 1e6).round(3).tolist(), waiting=q.sum(1).tolist(), due=q[:, 0].tolist(), budget=s["budget"], machines=s["machines"], acres=s["acres"], weather=label, smoke=pct(P.smoke(X, k0)), optimizer=dict(burn=R[0].tolist(), machine=R[1].tolist(), smoke=pct(P.smoke(R[0], k0))), midday=pct(P.smoke(P.at_midday(X), k0)), usual=pct(P.usual(X)), warnings=warnings(q, X, M, k0, s))
+    body = plan_body(q, X, M, k0, s, label, R)
     w.db.save_plan(b.day, src, body, "", u["name"], b.base); return shape_plan(w.db.latest(b.day))
 class Decide(BaseModel): plan: int; approve: bool; note: str = Field("", max_length=400)
 @r.post("/w/{name}/decide")
@@ -230,6 +232,15 @@ def pdf(name: str, i: int, u=Depends(person)):
     return Response(b, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="burn_plan_{p["day"]}_v{p["version"]}{"_practice" if name == "practice" else ""}.pdf"'})
 @r.post("/practice/reset")
 def reset(u=Depends(officer)): ws("practice").reset(); return dict(ok=True)
+
+@r.post("/w/{name}/sample")
+@guard
+def sample_load(name: str, u=Depends(officer)): return sample.load(ws(name))
+@r.post("/w/{name}/sample/clear")
+@guard
+def sample_clear(name: str, u=Depends(officer)):
+    if not sample.on(ws(name)): raise store.Conflict("No sample data is loaded here.")
+    sample.clear(ws(name)); return dict(ok=True)
 
 # ---------- simulation ----------
 class Sim(BaseModel): year: int = Field(ge=2018, le=2025); policy: str; budget: float | None = Field(None, ge=.1, le=5); machines: float = Field(0, ge=0, le=.3); farmers: str = "rule"; seed: int = Field(0, ge=0, le=99)

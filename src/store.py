@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS closes(day TEXT PRIMARY KEY, plan INTEGER REFERENCES 
 CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY, key TEXT NOT NULL, value TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS forecasts(id INTEGER PRIMARY KEY, day TEXT NOT NULL, stamp TEXT NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL, UNIQUE(day, stamp));
 """
-DEFAULTS = dict(budget=1.0, machines=0, acres=None)
+DEFAULTS = dict(budget=1.0, machines=0, acres=None, sample=False)
 now = lambda: dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 

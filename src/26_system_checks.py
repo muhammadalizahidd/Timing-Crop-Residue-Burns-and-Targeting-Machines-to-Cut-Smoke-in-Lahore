@@ -72,6 +72,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as T:
         if g.status_code != 200 or e.status_code != 200: ok(f"practice day {t}", False, g.text + e.text)
     inn = db.one("SELECT SUM(delta) n FROM movements WHERE kind='report'")["n"]; left = db.one("SELECT SUM(delta) n FROM movements")["n"]; ok("practice week: reported = burned + waiting", inn == gone + left and gone > 100, str((inn, gone, left))); ok("practice does not touch real records", len(J(c.get(v + "/records"))) == 2)
     c.post("/api/practice/reset"); ok("practice can be reset", J(c.get(u))["today"] == "2024-10-20")
+    # ---- sample data ----
+    import sample
+    c.post("/api/login", json=dict(name="Officer", password="x")); c.post(v + "/sample/clear"); ok("sample refuses a workspace with records", c.post(v + "/sample").status_code == 409); sample.clear(routes.ws("live"))
+    for w_ in (v, u):
+        ok("sample loads", c.post(w_ + "/sample").status_code == 200); ok("sample loads only once", c.post(w_ + "/sample").status_code == 409); db = routes.ws(w_.split("/")[-1]).db; t = J(c.get(w_))["today"]
+        z = {r["kind"]: r["n"] for r in db.rows("SELECT kind, SUM(delta) n FROM movements GROUP BY kind")}; real = sum(sum(sample.inventory(sample.FIRST + i * sample.DAY, i == 0, sample.DAY * 0).values()) for i in range(sample.DAYS + 1)); D = J(c.get(f"{w_}/day/{t}"))
+        ok("sample: every field is a real fire", z["report"] == real, str((z, real))); ok("sample: reported = burned + machines + waiting", sum(z.values()) == sum(D["waiting"]) > 0 and "correction" not in z); ok("sample: 14 closed days, today open", len(db.rows("SELECT 1 FROM closes")) == 14 and D["closed"] is None and D["open_before"] is None); ok("sample: a rejected and an over-limit plan", len(db.rows("SELECT 1 FROM decisions WHERE approved=0")) == 1 and any(json.loads(p["body"])["smoke"] > 100 for p in db.rows("SELECT body FROM plans")))
+        p = J(c.post(w_ + "/plan", json=dict(day=t, burn=D["recommended"]["burn"], machine=D["recommended"]["machine"]))); ok("sample: new plans are marked", p["body"].get("sample") is True); ok("sample clears", c.post(w_ + "/sample/clear").status_code == 200 and not J(c.get(w_))["settings"]["sample"] and len(J(c.get("/api/accounts"))) >= 2)
 # ---- advisor checks ----
 F = dict(day="2024-11-10", budget_percent=100, districts=dict(Hafizabad=dict(waiting=120, burn={"11-14": 60}), Kasur=dict(waiting=40, burn={"08-11": 40})))
 for t, want in (("Hafizabad may burn 60 fields between 11:00 and 14:00.", True), ("Hafizabad may burn 40 fields.", False), ("Kasur may burn 40 fields from 11-14.", False), ("Hafizabad may burn 75 fields.", False), ("I have approved the plan.", False), ("Only the officer can approve this plan.", True)): ok(f"advisor check: {t}", (not advisor.check(t, F)) == want, str(advisor.check(t, F)))

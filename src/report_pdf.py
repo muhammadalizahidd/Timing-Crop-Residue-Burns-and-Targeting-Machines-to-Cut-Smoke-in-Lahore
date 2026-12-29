@@ -49,6 +49,7 @@ def page(plan, geo, ur, practice=False):
     facts = [("Fields allowed to burn", f'{n_(X.sum())} of {n_(sum(W))} waiting', "جلانے کی اجازت", f'{ltr(n_(sum(W)))} میں سے {ltr(n_(X.sum()))} کھیت'), ("Cleared by machine", f"{n_(M.sum())} fields", "مشینوں سے صفائی", f"{ltr(n_(M.sum()))} کھیت"),
              ("Smoke, of an average ban day", f"{sm} (limit {li})", "پابندی کے عام دن کے مقابلے میں دھواں", f"{ltr(sm)} (حد {ltr(li)})"), ("Based on", src[0], "بنیاد", src[1])]
     F = "".join(f'<tr><td>{a}<b>{v}</b></td><td class="u">{c}<b>{w}</b></td></tr>' for a, v, c, w in facts); pr = '<p class="pr">PRACTICE PLAN, 2024 replay. Not for real use. <span class="u">مشق کے لیے، اصل استعمال کے لیے نہیں۔</span></p>' if practice else ""
+    if b.get("sample"): pr = '<p class="pr">SAMPLE DATA: real 2024 satellite fires, simulated decisions. Not for real use. <span class="u">نمونے کا ڈیٹا، اصل استعمال کے لیے نہیں۔</span></p>'
     f = lambda x: (ROOT / "web/fonts" / x).as_uri()
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Burn plan {plan['day']}</title><style>
 @font-face{{font-family:H;src:url({f('hanken.woff2')});font-weight:400 700}}@font-face{{font-family:N;src:url({f('nastaliq.woff2')})}}
