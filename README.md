@@ -44,7 +44,7 @@ The free Gemini tier allows 500 requests a day per model, so do not run tests on
 | `src/report_pdf.py` | Bilingual PDF |
 | `src/simlab.py` | Simulation tool. It runs `sim.py` unchanged |
 | `src/26_system_checks.py` | Tests of all of the above, without internet or language model |
-| `web/index.html`, `web/landing.*` | Front page with the 3D model (Three.js is in `web/vendor/`) |
+| `web/index.html`, `web/landing.*`, `web/scene.js` | Front page and its 3D scene (Three.js is in `web/vendor/`) |
 | `web/app.*` | The planner |
 
 ## Run order

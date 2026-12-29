@@ -13,12 +13,11 @@
 <a class="skip" href="#officer">Skip the animation</a>
 <header>
   <a class="brand" href="/">Lahore burn planner</a>
-  <nav aria-label="Page"><a href="#officer">How it works</a><a href="#evidence">Evidence</a><a href="#limits">Limits</a></nav>
-  <a class="go" href="/app">Open the planner</a>
+  <nav aria-label="Page"><a href="#officer">How it works</a><a href="#evidence">Evidence</a><a href="#limits">Limits</a><a class="go" href="/app">Open the planner</a></nav>
 </header>
 <main>
   <section id="day">
-    <div id="stage" aria-hidden="true"><canvas id="scene"></canvas><div id="clock"><b id="hour">7:00 am</b><svg viewBox="0 0 220 26"><path d="M4 22Q110 -14 216 22"/><circle id="sun" r="5" cx="4" cy="22"/></svg><span>Height shows how much smoke one field sends to Lahore</span></div></div>
+    <div id="stage" aria-hidden="true"><canvas id="scene"></canvas><div id="tags"></div><div id="shade"></div><div id="clock"><b id="hour">7:00 am</b><svg viewBox="0 0 220 26"><path d="M4 22Q110 -14 216 22"/><circle id="sun" r="5" cx="4" cy="22"/></svg><span>Smoke follows the study's averages. The land is a model, not to scale.</span></div></div>
     <div class="ch hero"><div><h1>Burn at noon, not at dusk, and a sixth of the smoke reaches Lahore.</h1><p>This planner tells an officer how many fields each district of Punjab may burn, and at what hour, so that less smoke reaches Lahore.</p><div class="row"><a class="go big" href="/app">Open the planner</a><a class="quiet" href="/app?try=practice">Practise on autumn 2024</a></div></div></div>
     <div class="ch"><div><h2>8 to 11 am</h2><p>The ground is still cool and the air barely mixes. A field burned now sends Lahore <b data-x="0">1.7 times</b> the smoke of a field burned at midday.</p></div></div>
     <div class="ch"><div><h2>11 am to 2 pm</h2><p>Warm air rises and carries the smoke up, where it thins out. On an average day this is the cleanest time to burn.</p></div></div>
@@ -35,27 +34,27 @@
         <li><h3>Approve it and hand it out</h3><p>Nothing counts until an officer approves it. Then the plan downloads as a PDF in English and Urdu.</p></li>
         <li><h3>Close the day</h3><p>Enter what really burned. The remaining fields move to tomorrow, one day closer to their deadline.</p></li>
       </ol>
-      <figure><img src="/web/img/plan.png" width="1160" height="720" alt="The day plan: a table of districts with fields per time slot, a smoke meter and a map" loading="lazy"><figcaption>The plan for a practice day, 20 October 2024.</figcaption></figure>
+      <figure><picture><source srcset="/web/img/plan-dark.png" media="(prefers-color-scheme:dark)"><img src="/web/img/plan.png" width="1160" height="720" alt="The day plan: a table of districts with fields per time slot, a smoke meter and a map" loading="lazy"></picture><figcaption>The plan for a practice day, 20 October 2024.</figcaption></figure>
     </div>
   </section>
 
   <section id="ahead">
     <div class="wide split">
-      <figure><img src="/web/img/weeks.png" width="1160" height="720" alt="The three-week calendar with fields per district and day" loading="lazy"></figure>
+      <figure><picture><source srcset="/web/img/weeks-dark.png" media="(prefers-color-scheme:dark)"><img src="/web/img/weeks.png" width="1160" height="720" alt="The three-week calendar with fields per district and day" loading="lazy"></picture></figure>
       <div><h2>Three weeks ahead, not just today</h2><p>Every waiting field gets a day before its deadline. You can choose the least smoke, the fastest clearing or the fewest machines, and see what each one costs.</p><p>If some fields cannot fit, the planner names the districts and says how many machines would close the gap.</p></div>
     </div>
   </section>
 
   <section class="wide split rev">
     <div><h2>Try a season before you try it on people</h2><p>The simulation replays a real season from 2018 to 2025 with about 11,000 simulated farmers. Some of them ignore the plan. Pick a policy, add machines, and watch two seasons side by side, day by day.</p></div>
-    <figure><img src="/web/img/sim.png" width="1160" height="720" alt="Two simulated seasons compared as daily smoke lines" loading="lazy"></figure>
+    <figure><picture><source srcset="/web/img/sim-dark.png" media="(prefers-color-scheme:dark)"><img src="/web/img/sim.png" width="1160" height="720" alt="Two simulated seasons compared as daily smoke lines" loading="lazy"></picture></figure>
   </section>
 
   <section id="evidence">
     <div class="wide">
       <h2>What the simulated seasons show</h2>
-      <p class="lead">Change in crop smoke reaching Lahore in autumn 2025, compared with a poorly followed ban. The design was fixed before this season was tested. The thin line is the 95% interval.</p>
-      <div id="chart"></div>
+      <p class="lead">Change in crop smoke reaching Lahore in autumn 2025, compared with a poorly followed ban. The design was fixed before this season was tested. Lines show 95% confidence intervals.</p>
+      <div id="chart" class="policy"></div>
       <p class="lead">The hour matters most. A plain rule, "burn from 11 am to 2 pm", gives almost everything the optimizer gives. The planner adds district limits, deadlines, machines and records, and falls back to that rule when the forecast is down.</p>
       <details><summary>Show all eight seasons, 2018 to 2025</summary><div class="scroll"><table id="seasons"></table></div></details>
     </div>

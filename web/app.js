@@ -30,7 +30,7 @@ const leave = () => !dirty || confirm("Your changes to this plan are not saved. 
 async function gate() {
   const m = await get("/me"); if (m.user) return start();
   $("#shell").hidden = true; $("#gate").hidden = false; const f = m.first;
-  $("#gatetitle").textContent = f ? "Create the first account" : "Sign in"; $("#gatehelp").textContent = f ? "This account belongs to an EPA officer, who can approve plans and add other people. It is stored on this computer only." : "Use the account an officer made for you."; $("#gateform button").textContent = f ? "Create account" : "Sign in"; $("#g-pass").autocomplete = f ? "new-password" : "current-password";
+  $("#gatetitle").textContent = f ? "Create the first account" : "Sign in"; $("#gatehelp").textContent = f ? "No account exists yet, so there is no password to look up. Type your name and make up a password of at least 8 characters. You will use the same two to sign in next time. They are stored on this computer only." : "Use the account an officer made for you."; $("#gateform button").textContent = f ? "Create account" : "Sign in"; $("#g-pass").autocomplete = f ? "new-password" : "current-password";
   $("#gateform").onsubmit = async e => { e.preventDefault(); $("#gateerr").textContent = ""; const b = $("#gateform button"); b.disabled = true; try { await api(f ? "/account/first" : "/login", { name: $("#g-name").value, password: $("#g-pass").value }); $("#g-pass").value = ""; $("#gate").hidden = true; await start(); } catch (x) { $("#gateerr").textContent = x.message; } b.disabled = false; };
   $("#g-name").focus();
 }
