@@ -3,113 +3,77 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lahore burn planner</title>
+<meta name="description" content="A planner that sets how many fields each district of Punjab may burn, and at what hour, so that less smoke reaches Lahore.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23f3b21b'/%3E%3C/svg%3E">
 <link rel="preload" href="/web/fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/web/style.css">
+<link rel="stylesheet" href="/web/landing.css">
+<script type="importmap">{"imports":{"three":"/web/vendor/three.module.min.js"}}</script>
 </head>
 <body>
-<a class="skip" href="#plan">Skip to the plan</a>
+<a class="skip" href="#officer">Skip the animation</a>
 <header>
-  <a class="brand" href="#plan">Lahore burn planner</a>
-  <nav aria-label="Sections"><a href="#plan">Plan</a><a href="#ask">Ask the agents</a><a href="#evidence">Evidence</a><button id="navchat">Assistant</button></nav>
+  <a class="brand" href="/">Lahore burn planner</a>
+  <nav aria-label="Page"><a href="#officer">How it works</a><a href="#evidence">Evidence</a><a href="#limits">Limits</a></nav>
+  <a class="go" href="/app">Open the planner</a>
 </header>
 <main>
-<section id="plan" class="wrap">
-  <div class="hero">
-    <div class="side">
-      <div class="seg" role="radiogroup" aria-label="Which plan">
-        <button role="radio" aria-checked="true" id="m-season">2024 season</button><button role="radio" aria-checked="false" id="m-live">Upcoming day</button>
-      </div>
-      <p class="date" id="date"></p>
-      <h1 id="headline">Loading the plan</h1>
-      <p class="lead" id="lead"></p>
-      <div class="dist">
-        <label for="district">Time of burning in</label>
-        <select id="district"></select>
-        <div id="bars" class="bars"></div>
-        <p id="dnote" class="small"></p>
-      </div>
-    </div>
-    <figure class="mapbox">
-      <div class="slots" id="slots" role="radiogroup" aria-label="Colour the map by time of burning"></div>
-      <svg id="map" role="img" aria-label="Map of the 22 districts coloured by the smoke that one burned field sends to Lahore"></svg>
-      <figcaption><span class="ramp" aria-hidden="true"></span><span>Less to more smoke reaching Lahore from one field</span><span class="pill">12</span><span>Fields allowed</span></figcaption>
-      <div id="tip" hidden></div>
-    </figure>
-  </div>
-  <div id="season" class="season">
-    <div class="strip" id="strip"></div>
-    <input type="range" id="scrub" min="0" max="73" value="40" aria-label="Day of the 2024 season">
-    <div class="ends"><span>1 October</span><span class="key"><i class="k1"></i>Fields waiting <i class="k2"></i>Fields allowed</span><span>13 December</span></div>
-  </div>
-  <form id="live" class="live" hidden>
-    <div class="lhead"><h2>Fields reported by the districts</h2><div class="seg" id="ldays" role="radiogroup" aria-label="Day to plan"></div></div>
-    <p class="small">The numbers shown are examples. Replace them with the real reports, then make the plan. The method was tested for October to mid-December; outside that season a plan only shows how it works.</p>
-    <div class="fields" id="fields"></div>
-    <button class="main">Make the plan</button> <span class="small" id="lmsg" role="status"></span>
-  </form>
-</section>
+  <section id="day">
+    <div id="stage" aria-hidden="true"><canvas id="scene"></canvas><div id="clock"><b id="hour">7:00 am</b><svg viewBox="0 0 220 26"><path d="M4 22Q110 -14 216 22"/><circle id="sun" r="5" cx="4" cy="22"/></svg><span>Height shows how much smoke one field sends to Lahore</span></div></div>
+    <div class="ch hero"><div><h1>Burn at noon, not at dusk, and a sixth of the smoke reaches Lahore.</h1><p>This planner tells an officer how many fields each district of Punjab may burn, and at what hour, so that less smoke reaches Lahore.</p><div class="row"><a class="go big" href="/app">Open the planner</a><a class="quiet" href="/app?try=practice">Practise on autumn 2024</a></div></div></div>
+    <div class="ch"><div><h2>8 to 11 am</h2><p>The ground is still cool and the air barely mixes. A field burned now sends Lahore <b data-x="0">1.7 times</b> the smoke of a field burned at midday.</p></div></div>
+    <div class="ch"><div><h2>11 am to 2 pm</h2><p>Warm air rises and carries the smoke up, where it thins out. On an average day this is the cleanest time to burn.</p></div></div>
+    <div class="ch"><div><h2>2 to 5 pm</h2><p>The sun drops and the air begins to settle. The same field now sends <b data-x="2">2.5 times</b> as much.</p></div></div>
+    <div class="ch"><div><h2>5 to 8 pm</h2><p>Smoke stays near the ground and drifts into the city. The same field sends <b data-x="3">6.7 times</b> as much. Under the ban, much of the burning moves to these hours.</p></div></div>
+  </section>
 
-<section class="wrap two">
-  <div>
-    <h2>Proposed quotas</h2>
-    <table id="quotas"><thead><tr><th>District</th><th>Waiting</th><th>Allowed</th><th>Time</th></tr></thead><tbody></tbody></table>
-    <button class="more" id="more"></button>
-  </div>
-  <div class="officer">
-    <h2>Officer's decision</h2>
-    <p id="state" class="state" role="status">This plan is a proposal. No notice can be released before an EPA officer approves it.</p>
-    <form id="decide">
-      <label for="officer">Name of the officer</label><input id="officer" autocomplete="off" maxlength="80">
-      <label for="note">Note, or reason for rejecting</label><input id="note" autocomplete="off" maxlength="400">
-      <div class="row"><button class="main" id="yes" value="1">Approve plan</button><button class="line" id="no" value="0">Reject</button></div>
-    </form>
-    <div id="notices" hidden></div>
-  </div>
-</section>
-
-<section id="ask" class="dark">
-  <div class="wrap askgrid">
-    <div>
-      <h2>Ask the agents about a plan</h2>
-      <p>Five agents read the request, fetch the evidence, write the answer and review it. Code checks the decision and every number before you see it.</p>
-      <form id="askform">
-        <label for="q">Your request</label>
-        <textarea id="q" rows="3" maxlength="600" placeholder="How many fields may Hafizabad burn on 2024-11-10, and when?"></textarea>
-        <button class="main" id="go">Ask</button>
-      </form>
-      <div class="ex" id="ex"></div>
+  <section id="officer" class="wide">
+    <h2>What an officer does with it</h2>
+    <div class="flow">
+      <ol>
+        <li><h3>Enter the fields that are waiting</h3><p>Each district reports how many fields still have straw and how many days are left before wheat must be sown.</p></li>
+        <li><h3>Check the plan</h3><p>The optimizer reads the weather forecast and gives every district a number and an hour. Change any number and the smoke is worked out again at once.</p></li>
+        <li><h3>Approve it and hand it out</h3><p>Nothing counts until an officer approves it. Then the plan downloads as a PDF in English and Urdu.</p></li>
+        <li><h3>Close the day</h3><p>Enter what really burned. The remaining fields move to tomorrow, one day closer to their deadline.</p></li>
+      </ol>
+      <figure><img src="/web/img/plan.png" width="1160" height="720" alt="The day plan: a table of districts with fields per time slot, a smoke meter and a map" loading="lazy"><figcaption>The plan for a practice day, 20 October 2024.</figcaption></figure>
     </div>
-    <div>
-      <div id="answer" class="answer" aria-live="polite"><p class="mute">The answer appears here.</p></div>
-      <ol id="steps" class="steps"></ol>
-    </div>
-  </div>
-</section>
+  </section>
 
-<section id="evidence" class="wrap">
-  <h2 class="big">In the unseen 2025 season, better timing cut modelled crop smoke by about two thirds</h2>
-  <p class="lead">Change in crop smoke reaching Lahore compared with a poorly followed ban. The method was fixed before this season was scored. Lines show 95% confidence intervals.</p>
-  <div id="policy" class="policy"></div>
-  <h3>The result held in all eight seasons</h3>
-  <p class="small">2018 to 2022 and 2025 were never used to design the method. A simple midday rule works about as well as the forecast schedule.</p>
-  <div class="years"><table id="ev-years"></table></div>
-  <div class="three">
-    <div><h3>Evening burning is the problem</h3><p class="small">Smoke reaching Lahore from one field, with 11 am to 2 pm as 1</p><div id="ev-slots" class="cols"></div></div>
-    <div><h3>Two districts matter most</h3><p class="small">Share of Pakistani crop smoke reaching Lahore</p><div id="ev-dist" class="hb"></div></div>
-    <div id="ev-ag-box" hidden><h3>Agents compared</h3><p class="small">Correct answers to 30 new requests</p><div id="ev-ag" class="hb"></div></div>
-  </div>
-  <p class="limits"><b>What this does not show.</b> These effects are simulated and concern crop smoke only, not all smog. Modelled smoke explains only a small part of the daily change in measured PM2.5. A field trial is needed before any real use.</p>
-</section>
+  <section id="ahead">
+    <div class="wide split">
+      <figure><img src="/web/img/weeks.png" width="1160" height="720" alt="The three-week calendar with fields per district and day" loading="lazy"></figure>
+      <div><h2>Three weeks ahead, not just today</h2><p>Every waiting field gets a day before its deadline. You can choose the least smoke, the fastest clearing or the fewest machines, and see what each one costs.</p><p>If some fields cannot fit, the planner names the districts and says how many machines would close the gap.</p></div>
+    </div>
+  </section>
+
+  <section class="wide split rev">
+    <div><h2>Try a season before you try it on people</h2><p>The simulation replays a real season from 2018 to 2025 with about 11,000 simulated farmers. Some of them ignore the plan. Pick a policy, add machines, and watch two seasons side by side, day by day.</p></div>
+    <figure><img src="/web/img/sim.png" width="1160" height="720" alt="Two simulated seasons compared as daily smoke lines" loading="lazy"></figure>
+  </section>
+
+  <section id="evidence">
+    <div class="wide">
+      <h2>What the simulated seasons show</h2>
+      <p class="lead">Change in crop smoke reaching Lahore in autumn 2025, compared with a poorly followed ban. The design was fixed before this season was tested. The thin line is the 95% interval.</p>
+      <div id="chart"></div>
+      <p class="lead">The hour matters most. A plain rule, "burn from 11 am to 2 pm", gives almost everything the optimizer gives. The planner adds district limits, deadlines, machines and records, and falls back to that rule when the forecast is down.</p>
+      <details><summary>Show all eight seasons, 2018 to 2025</summary><div class="scroll"><table id="seasons"></table></div></details>
+    </div>
+  </section>
+
+  <section id="limits" class="wide">
+    <h2>What it cannot promise yet</h2>
+    <dl>
+      <div><dt>The results are simulated</dt><dd>Fires, weather and population are real data. No farmer has followed one of these plans yet, so a field trial comes next.</dd></div>
+      <div><dt>It covers crop smoke only</dt><dd>Traffic, industry and brick kilns also fill Lahore's air. The planner does not measure or change them.</dd></div>
+      <div><dt>A plan is not a permit</dt><dd>This is a student prototype. The Environmental Protection Agency has not adopted it, and it sends nothing to farmers.</dd></div>
+      <div><dt>It covers 22 districts</dt><dd>These are the districts of Punjab modelled in the study. A field is one satellite fire, not a surveyed plot.</dd></div>
+    </dl>
+  </section>
+
+  <section id="end"><div class="wide"><h2>Plan a day of burning</h2><p>Practice days use the fires and forecasts of autumn 2024, so nothing you try there is recorded as real.</p><div class="row"><a class="go big" href="/app">Open the planner</a><a class="quiet" href="/app?try=practice">Practise on autumn 2024</a></div></div></section>
 </main>
-<footer class="wrap"><p>Research prototype by Laiba Younas and Muhammad Ali Zahid, UET Lahore. Not official advice.</p><p><a href="/classic/?__theme=light">Gradio version</a></p></footer>
-
-<button id="chatbtn" aria-expanded="false" aria-controls="chat" aria-label="Ask about the research" title="Ask about the research"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9h8M8 12h5" stroke-linecap="round"/></svg></button>
-<aside id="chat" hidden aria-label="Research assistant">
-  <div class="chead"><div><b>Research assistant</b><span>Answers from this study only</span></div><button id="chatx" aria-label="Close the assistant">✕</button></div>
-  <div id="log" aria-live="polite"></div>
-  <form id="chatform"><input id="cq" maxlength="600" autocomplete="off" aria-label="Your question" placeholder="Ask about the study"><button class="main">Send</button></form>
-</aside>
-<script src="/web/app.js"></script>
+<footer class="wide"><p>Laiba Younas and Muhammad Ali Zahid. Agent Based Modeling project.</p></footer>
+<script type="module" src="/web/landing.js"></script>
 </body>
 </html>

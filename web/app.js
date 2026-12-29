@@ -1,155 +1,261 @@
-{
-const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const SLOT = ["8–11 am", "11 am–2 pm", "2–5 pm", "5–8 pm"], fmt = n => Number(n).toLocaleString("en-US");
-let I, plan, mode = "season", slot = -1, dist = "Hafizabad", seq = 0, liveDay, timer, asking = false;
-const say = d => { const [y, m, k] = d.split("-").map(Number); return new Date(y, m - 1, k).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); };
+// Burn planner app. The server checks every rule again; this file only shows data and collects input.
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = n => Number(n).toLocaleString("en-US"), sum = a => a.reduce((x, y) => x + y, 0), plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? "" : "s"}`;
+const SLOT = ["8–11 am", "11 am–2 pm", "2–5 pm", "5–8 pm"], main = $("#main");
+const D = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const long = s => D(s).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }), short = s => D(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const addDays = (s, n) => { const d = D(s); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+if (new URLSearchParams(location.search).get("try") === "practice") { localStorage.setItem("ws", "practice"); history.replaceState(null, "", "/app" + location.hash); }
+let ws = localStorage.getItem("ws") || "live", W, day, S, draft, step = "report", dirty = false, sel = 0, mapSlot = -1, token = 0;
+
 async function api(url, body) {
   let r;
-  try { r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); } catch { throw Error("The planner is not running. Start server.py and reload the page."); }
+  try { r = await fetch("/api" + url, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  catch { throw Error("The planner is not running. Start server.py and try again."); }
+  if (r.status === 401 && !/login|first/.test(url)) { gate(); throw Error("Please sign in again."); }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw Error(typeof j.detail === "string" ? j.detail : "Please check what you entered."); }
   return r;
 }
-const radio = (box, i) => [...box.children].forEach((b, k) => { b.setAttribute("aria-checked", k === i); b.tabIndex = k === i ? 0 : -1; });
-const keys = box => box.addEventListener("keydown", e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const c = [...box.children], n = c[(c.indexOf(document.activeElement) + d + c.length) % c.length]; n.focus(); n.click(); });
+const get = async (u, b) => (await api(u, b)).json();
+let tt; function toast(m, bad) { const t = $("#toast"); t.textContent = m; t.className = "on" + (bad ? " bad" : ""); clearTimeout(tt); tt = setTimeout(() => t.className = "", bad ? 6000 : 3200); }
+async function busy(b, f) { if (b) { b.disabled = true; b.setAttribute("aria-busy", "true"); } try { return await f(); } catch (e) { toast(e.message, true); } finally { if (b?.isConnected) { b.disabled = false; b.removeAttribute("aria-busy"); } } }
+const radios = (box, cur) => $$("[role=radio]", box).forEach(b => { const on = b === cur; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; });
+document.addEventListener("keydown", e => { const g = e.target.closest?.("[role=radiogroup],[role=tablist]"), k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!g || !k || e.target.tagName !== "BUTTON") return; e.preventDefault(); const c = $$("button", g), n = c[(c.indexOf(e.target) + k + c.length) % c.length]; n.focus(); n.click(); });
+window.addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); });
+const leave = () => !dirty || confirm("Your changes to this plan are not saved. Leave without saving?");
 
-// ---- map ----
-const hex = v => { const a = [[233, 237, 236], [139, 150, 148], [32, 41, 42]], b = [[42, 48, 47], [123, 134, 132], [227, 232, 231]], r = matchMedia("(prefers-color-scheme:dark)").matches ? b : a, k = v * 2, i = Math.min(1, Math.floor(k)), f = k - i; return r[i].map((x, j) => Math.round(x + (r[i + 1][j] - x) * f)); };
-const level = v => Math.min(1, Math.max(0, (Math.log10(Math.max(v, 1)) - .9) / 2.7));
-const smoke = d => slot < 0 ? d.smoke.reduce((a, b) => a + b) / 4 : d.smoke[slot];
-const LC = [74.34, 31.55], centre = {};
+// ---------- sign in ----------
+async function gate() {
+  const m = await get("/me"); if (m.user) return start();
+  $("#shell").hidden = true; $("#gate").hidden = false; const f = m.first;
+  $("#gatetitle").textContent = f ? "Create the first account" : "Sign in"; $("#gatehelp").textContent = f ? "This account belongs to an EPA officer, who can approve plans and add other people. It is stored on this computer only." : "Use the account an officer made for you."; $("#gateform button").textContent = f ? "Create account" : "Sign in"; $("#g-pass").autocomplete = f ? "new-password" : "current-password";
+  $("#gateform").onsubmit = async e => { e.preventDefault(); $("#gateerr").textContent = ""; const b = $("#gateform button"); b.disabled = true; try { await api(f ? "/account/first" : "/login", { name: $("#g-name").value, password: $("#g-pass").value }); $("#g-pass").value = ""; $("#gate").hidden = true; await start(); } catch (x) { $("#gateerr").textContent = x.message; } b.disabled = false; };
+  $("#g-name").focus();
+}
+$("#signout").onclick = async () => { if (!leave()) return; dirty = false; await api("/logout", {}); gate(); };
+
+// ---------- shared map ----------
+const CX = Math.cos(31 * Math.PI / 180), P = p => [p[0] * CX, -p[1]]; let G;
+function geometry(geo) {
+  const all = geo.features.flatMap(f => f.geometry.coordinates[0].map(P)), xs = all.map(p => p[0]), ys = all.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), k = 400 / (Math.max(...xs) - x0), h = (Math.max(...ys) - y0) * k, X = p => { const [a, b] = P(p); return [(a - x0) * k + 4, (b - y0) * k + 4]; };
+  const s = Object.fromEntries(geo.features.map(f => { const r = f.geometry.coordinates[0].map(X); let A = 0, mx = 0, my = 0; r.forEach((p, i) => { const q = r[(i + 1) % r.length], z = p[0] * q[1] - q[0] * p[1]; A += z; mx += (p[0] + q[0]) * z; my += (p[1] + q[1]) * z; }); return [f.id, { d: "M" + r.map(p => p.map(v => v.toFixed(1)).join()).join("L") + "Z", c: [mx / 3 / A, my / 3 / A] }]; }));
+  return { s, h: h + 8, lahore: X([74.34, 31.55]) };
+}
+const shade = v => `color-mix(in oklab, ${v < .5 ? "var(--s1)" : "var(--s2)"} ${Math.round((v < .5 ? v : v - .5) * 200)}%, ${v < .5 ? "var(--s0)" : "var(--s1)"})`;
+const smokeLevel = v => Math.min(1, Math.max(0, (Math.log10(Math.max(v, 1)) - .9) / 2.7));
+function mapSvg(value, label, title, click) {
+  const n = W.names; return `<svg viewBox="0 0 440 ${G.h}" role="${click ? "group" : "img"}" aria-label="Map of the 22 districts">` + n.map((d, i) => `<path d="${G.s[d].d}" style="fill:${shade(value(i))}" data-i="${i}" ${click ? `tabindex="0" role="button" class="${i === sel ? "on" : ""}"` : ""} aria-label="${esc(title(i))}"><title>${esc(title(i))}</title></path>`).join("") +
+    n.map((d, i) => { const t = label(i); if (!t) return ""; const s = fmt(t), w = 14 + 7.2 * s.length, [x, y] = G.s[d].c; return `<rect x="${x - w / 2}" y="${y - 10}" width="${w}" height="20" rx="10" fill="#f3b21b" pointer-events="none"/><text class="q" x="${x}" y="${y + 4.5}">${s}</text>`; }).join("") +
+    `<circle cx="${G.lahore[0]}" cy="${G.lahore[1]}" r="5" fill="#fff" stroke="#15201f" stroke-width="2.6" pointer-events="none"/><text class="city" x="${G.lahore[0] + 10}" y="${G.lahore[1] - 8}">Lahore</text></svg>`;
+}
+
+// ---------- day plan ----------
+const blank = () => ({ burn: W.names.map(() => [0, 0, 0, 0]), machine: W.names.map(() => 0) }), copy = p => ({ burn: p.burn.map(r => [...r]), machine: [...p.machine] });
+const approved = () => S.plan?.approved === 1, locked = () => !!S.closed;
+const smokeOf = p => 100 * sum(p.burn.map((r, i) => sum(r.map((v, s) => v * S.k0[i][s])))) / W.ban_day, usualOf = p => 100 * sum(p.burn.map((r, i) => sum(r) * S.usual[i])) / W.ban_day;
+async function loadDay(keep) {
+  const t = ++token; const r = await get(`/w/${ws}/day/${day}`); if (t !== token) return false; S = r;
+  if (!keep) { draft = S.plan && !S.stale ? copy(S.plan.body) : copy(S.recommended); dirty = false; }
+  return true;
+}
+function firstStep() { return S.closed ? "close" : approved() && !S.stale ? "decide" : sum(S.waiting) ? "plan" : "report"; }
+async function today() {
+  main.innerHTML = `<div class="sk" aria-label="Loading"></div>`; if (!await loadDay()) return; step = firstStep(); drawToday();
+}
+function drawToday() {
+  const w = sum(S.waiting), st = [["report", "Waiting fields", w ? `${fmt(w)} waiting` : "None entered"], ["plan", "Plan", S.plan ? `Version ${S.plan.version}${S.stale ? ", out of date" : ""}` : w ? "Suggested, not saved" : "Needs fields"], ["decide", "Officer's decision", S.plan?.approved === 1 ? "Approved" : S.plan?.approved === 0 ? "Rejected" : "Open"], ["close", "Close the day", S.closed ? "Closed" : "Open"]];
+  main.innerHTML = `<div class="head"><div><h1>${long(day)}</h1><p class="mute">${S.weather === "forecast" ? `Uses the ${ws === "live" ? "current" : "archived"} weather forecast.` : "The weather service did not answer. This plan uses averages and the midday rule."}${S.season ? "" : " This date is outside the burning season (1 October to 13 December), so the plan only shows how the system works."}</p></div>
+    ${W.days.length > 1 ? `<div class="seg" role="radiogroup" aria-label="Day" id="days">${W.days.map((d, i) => `<button role="radio" data-d="${d}">${["Today", "Tomorrow"][i] || short(d)}</button>`).join("")}</div>` : ""}</div>
+    ${S.open_before ? `<div class="note warn"><p>${long(S.open_before)} is approved but not closed. Close it first, so that burned fields are not planned twice. <button class="text" id="gobefore">Close it now</button></p></div>` : ""}
+    <div class="steps" role="tablist">${st.map(([k, n, x], i) => `<button role="tab" data-s="${k}" aria-selected="${k === step}" tabindex="${k === step ? 0 : -1}"><b>${i + 1}. ${n}</b><span>${x}</span></button>`).join("")}</div><div id="body"></div>`;
+  const db = $("#days"); if (db) { radios(db, $(`[data-d="${day}"]`, db)); db.onclick = e => { const d = e.target.dataset.d; if (d && d !== day && leave()) { day = d; today(); } }; }
+  $("#gobefore")?.addEventListener("click", () => closing(S.open_before));
+  $(".steps").onclick = e => { const b = e.target.closest("[data-s]"); if (b) { step = b.dataset.s; $$(".steps button").forEach(x => { x.setAttribute("aria-selected", x === b); x.tabIndex = x === b ? 0 : -1; }); drawStep(); } };
+  drawStep();
+}
+const drawStep = () => ({ report: reportStep, plan: planStep, decide: decideStep, close: () => closing(day) })[step]();
+const go = s => { step = s; drawToday(); };
+
+// 1 waiting fields
+function reportStep() {
+  const heads = [["Due today", "or overdue"], ["1 to 3 days", `by ${short(addDays(day, 3))}`], ["4 to 7 days", `by ${short(addDays(day, 7))}`], ["8 to 14 days", `by ${short(addDays(day, 14))}`], ["15 to 21 days", `by ${short(addDays(day, 21))}`]], off = locked();
+  $("#body").innerHTML = `<div class="head"><p>How many fields still have straw, by the time left before wheat must be sown? Fields left from earlier days are already counted, one day closer to their deadline.</p><div class="row"><button class="line" id="tpl">Download CSV template</button><button class="line" id="imp" ${off ? "disabled" : ""}>Import CSV</button><input type="file" id="csv" accept=".csv,text/csv" hidden></div></div>
+    <form id="rep"><div class="scroll"><table class="report"><thead><tr><th>District</th>${heads.map(([a, b]) => `<th>${a}<br><span style="font-weight:400">${b}</span></th>`).join("")}<th>Total</th></tr></thead><tbody>${W.names.map((n, i) => `<tr><td>${esc(n)}</td>${S.spans[i].map((v, k) => `<td><input inputmode="numeric" pattern="[0-9]*" data-i="${i}" data-k="${k}" value="${v || ""}" placeholder="0" aria-label="${esc(n)}, ${heads[k][0]}" ${off ? "disabled" : ""}></td>`).join("")}<td class="tt"><b>${fmt(S.waiting[i])}</b></td></tr>`).join("")}</tbody></table></div>
+    <div class="actions row"><button class="main" ${off ? "disabled" : ""}>Save and make the plan</button><span class="mute" id="repnote">${off ? "This day is closed." : ""}</span></div></form>`;
+  const val = i => { const t = i.value.replace(/,/g, "").trim(); return t === "" ? 0 : /^\d+$/.test(t) ? +t : NaN; }, inputs = $$("#rep input");
+  const tick = () => { let c = 0; inputs.forEach(x => { const ch = val(x) !== S.spans[x.dataset.i][x.dataset.k]; x.classList.toggle("new", ch); c += ch; }); $$("#rep tbody tr").forEach((r, i) => $(".tt b", r).textContent = fmt(sum($$("input", r).map(x => val(x) || 0)))); $("#repnote").textContent = c ? `${plural(c, "change")} not saved` : ""; };
+  $("#rep").oninput = tick;
+  $("#rep").onsubmit = e => { e.preventDefault(); const bad = inputs.find(x => Number.isNaN(val(x))); if (bad) { bad.focus(); return toast("Enter whole numbers only.", true); } const rows = inputs.filter(x => val(x) !== S.spans[x.dataset.i][x.dataset.k]).map(x => [W.names[x.dataset.i], +x.dataset.k, val(x)]); busy($("#rep .main"), async () => { if (rows.length) await api(`/w/${ws}/report`, { day, rows }); await loadDay(); go("plan"); }); };
+  $("#tpl").onclick = () => save("waiting_fields.csv", "district,days_left,fields\n" + W.names.map(n => `${n},7,0`).join("\n"), "text/csv"); $("#imp").onclick = () => $("#csv").click();
+  $("#csv").onchange = async e => { const f = e.target.files[0]; if (!f) return; const T = {}, L = (await f.text()).replace(/^\ufeff/, "").trim().split(/\r?\n/).slice(1); let bad = 0; for (const l of L) { const [n, d, v] = l.split(/[,;\t]/).map(x => x.trim().replace(/^"|"$/g, "")), i = W.names.findIndex(x => x.toLowerCase() === (n || "").toLowerCase()); if (i < 0 || !/^-?\d+$/.test(d) || !/^\d+$/.test(v)) { if (l.trim()) bad++; continue; } const k = d <= 0 ? 0 : d <= 3 ? 1 : d <= 7 ? 2 : d <= 14 ? 3 : 4; (T[i] ??= [0, 0, 0, 0, 0])[k] += +v; } inputs.forEach(x => { if (T[x.dataset.i]) x.value = T[x.dataset.i][x.dataset.k] || ""; }); tick(); e.target.value = ""; toast(`${plural(Object.keys(T).length, "district")} filled in${bad ? `, ${plural(bad, "line")} not understood` : ""}. Check the numbers, then save.`, !!bad && !Object.keys(T).length); };
+}
+function save(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
+
+// 2 plan
+function planStep() {
+  const B = $("#body"); if (!sum(S.waiting)) { B.innerHTML = `<div class="empty"><h2>No fields are waiting</h2><p class="mute">Enter how many fields still have straw, and the plan appears here.</p><button class="main">Enter waiting fields</button></div>`; $("button", B).onclick = () => go("report"); return; }
+  const off = locked(), order = W.names.map((_, i) => i).filter(i => S.waiting[i]).sort((a, b) => sum(S.recommended.burn[b]) - sum(S.recommended.burn[a]) || S.waiting[b] - S.waiting[a]); if (!order.includes(sel)) sel = order[0];
+  B.innerHTML = `${S.stale ? `<div class="note warn"><p>The waiting fields changed after version ${S.plan.version} was saved. Below is a new suggestion. Save it to replace the old plan.</p></div>` : ""}${approved() && !S.stale && !off ? `<div class="note"><p>This plan is approved. A change makes a new version, which needs a new decision.</p></div>` : ""}
+  <div class="planwrap"><div><div class="meter" id="meter"></div><div id="warns"></div>
+    <div class="scroll"><table class="quota"><thead><tr><th>District</th><th>Waiting</th><th>Due<br>today</th>${SLOT.map(s => `<th>${s}</th>`).join("")}<th>By<br>machine</th><th>May<br>burn</th><th>Most<br>possible</th></tr></thead><tbody>${order.map(i => { const c = S.k0[i].indexOf(Math.min(...S.k0[i])); return `<tr data-i="${i}"><td><button class="d" type="button">${esc(W.names[i])}</button></td><td>${fmt(S.waiting[i])}</td><td>${S.due[i] ? fmt(S.due[i]) : ""}</td>${[0, 1, 2, 3].map(s => `<td><input inputmode="numeric" data-s="${s}" aria-label="${esc(W.names[i])}, fields ${SLOT[s]}${s === c ? ", cleanest time" : ""}" ${off ? "disabled" : ""}></td>`).join("")}<td><input inputmode="numeric" data-s="m" aria-label="${esc(W.names[i])}, fields by machine" ${off || !S.settings.machines ? "disabled" : ""}></td><td class="tt"></td><td class="cap"></td></tr>`; }).join("")}</tbody><tfoot><tr><td>Total</td><td>${fmt(sum(S.waiting))}</td><td>${fmt(sum(S.due))}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tfoot></table></div>
+    <p class="mute" style="font-size:14px;margin-top:10px"><span class="key"></span>Fields in the plan. "Most possible" is the largest number this district could burn now, and what stops it: the fields waiting, the district's own daily limit, or the smoke limit for Lahore.</p>
+    <div class="actions row"><button class="main" id="save" ${off ? "disabled" : ""}>Save plan</button><button class="line" id="opt" ${off ? "disabled" : ""}>Use the optimizer's plan</button><button class="line" id="clean" ${off ? "disabled" : ""}>Move my fields to the cleanest times</button><span class="mute" id="savenote"></span></div></div>
+  <div class="sidecol"><div class="map" id="map"></div><div><h2>Is there a better plan?</h2><div id="cmp"></div></div></div></div>`;
+  const tb = $(".quota tbody");
+  tb.oninput = e => { const x = e.target, i = +x.closest("tr").dataset.i, t = x.value.replace(/,/g, "").trim(), v = t === "" ? 0 : /^\d+$/.test(t) ? +t : NaN; x.classList.toggle("bad", Number.isNaN(v)); if (Number.isNaN(v)) return; if (x.dataset.s === "m") draft.machine[i] = v; else draft.burn[i][x.dataset.s] = v; dirty = true; sel = i; refresh(x); };
+  tb.addEventListener("focusin", e => { const i = +e.target.closest("tr")?.dataset.i; if (i >= 0 && i !== sel) { sel = i; refresh(e.target, true); } }); tb.onclick = e => { const r = e.target.closest("button.d")?.closest("tr"); if (r) { sel = +r.dataset.i; refresh(null, true); } };
+  $("#save").onclick = e => busy(e.target, async () => { if ($(".quota .bad")) throw Error("Some numbers in the table are not possible. They are marked in red."); await savePlan("officer"); toast("Plan saved."); go("decide"); });
+  $("#opt").onclick = () => { draft = copy(S.recommended); dirty = !S.plan || JSON.stringify([draft.burn, draft.machine]) !== JSON.stringify([S.plan.body.burn, S.plan.body.machine]); refresh(); };
+  $("#clean").onclick = () => { draft.burn = draft.burn.map((r, i) => { const o = [0, 0, 0, 0]; o[S.k0[i].indexOf(Math.min(...S.k0[i]))] = sum(r); return o; }); dirty = true; refresh(); };
+  refresh();
+}
+async function savePlan(source) { await api(`/w/${ws}/plan`, { day, burn: draft.burn, machine: draft.machine, source, base: S.plan?.version || 0 }); await loadDay(); }
+let ct;
+function refresh(active, light) {
+  const lim = 100 * S.settings.budget, v = smokeOf(draft), us = usualOf(draft), left = (lim - v) / 100 * W.ban_day, mt = sum(draft.machine), f = sum(draft.burn.flat()), WHY = { waiting: "waiting", district: "district limit", budget: "smoke limit" }, T = [0, 0, 0, 0]; let late = 0, late_n = [];
+  $$(".quota tbody tr").forEach(r => { const i = +r.dataset.i, b = draft.burn[i], q = sum(b), m = draft.machine[i], over = q + m > S.waiting[i]; r.classList.toggle("on", i === sel); r.classList.toggle("off", !q && !m); b.forEach((x, s) => T[s] += x); if (S.due[i] - m - q > 0) { late += S.due[i] - m - q; late_n.push(W.names[i]); }
+    $$("input", r).forEach(x => { const n = x.dataset.s === "m" ? m : b[x.dataset.s]; if (x !== active) x.value = n || ""; x.classList.toggle("set", n > 0 && !over); x.classList.toggle("bad", (over && n > 0) || (x.dataset.s === "m" && n > 0 && mt > S.settings.machines)); });
+    const wait = S.waiting[i] - m, dcap = Math.max(W.caps[i], S.due[i]), bud = q + Math.max(0, Math.floor(left / Math.max(Math.min(...S.k0[i]), 1e-9))), top = Math.max(0, Math.min(wait, dcap, bud)), why = top === wait ? "waiting" : top === dcap ? "district" : "budget"; $(".tt", r).textContent = fmt(q); $(".cap", r).textContent = `${fmt(top)}, ${WHY[why]}`; });
+  const ft = $$(".quota tfoot td"); T.forEach((x, s) => ft[3 + s].textContent = x ? fmt(x) : ""); ft[7].textContent = mt ? `${fmt(mt)} / ${fmt(S.settings.machines)}` : ""; ft[8].textContent = fmt(f);
+  const scale = Math.max(lim * 1.25, v * 1.05), ac = S.settings.acres ? `, about ${fmt(Math.round(f * S.settings.acres))} acres` : "";
+  $("#meter").innerHTML = `<div class="t"><b>${fmt(f)} of ${fmt(sum(S.waiting))} fields may burn${ac}</b><span>${v.toFixed(0)}% smoke, limit ${lim.toFixed(0)}%</span></div><div class="track ${v > lim ? "over" : ""}"><i style="width:${Math.min(100, 100 * v / scale)}%"></i><u style="left:${100 * lim / scale}%"></u></div><p class="mute" style="margin:0">100% is the smoke of an average day under the ban. ${us > 0 ? `The same fields at the usual, later hours would make ${us.toFixed(0)}%.` : ""}</p>`;
+  const w = W.names.map((n, i) => [n, sum(draft.burn[i]) + draft.machine[i], S.waiting[i]]).filter(x => x[1] > x[2]).map(x => `${x[0]} has ${plural(x[1], "field")} in the plan, but only ${fmt(x[2])} waiting.`); if (v > lim) w.push(`The plan is ${(v - lim).toFixed(0)} points over the smoke limit. The officer has to give a reason to approve it${S.settings.machines ? "" : ", or machines can clear some fields without smoke"}.`); if (late) w.push(`${plural(late, "field")} due today ${late === 1 ? "is" : "are"} not in the plan: ${late_n.join(", ")}.`); if (mt > S.settings.machines) w.push(`The machines can clear ${fmt(S.settings.machines)} fields a day.`);
+  $("#warns").innerHTML = w.length ? `<div class="note ${v > lim || $(".quota .bad") ? "bad" : "warn"}">${w.map(x => `<p>${x}</p>`).join("")}</div>` : ""; $("#savenote").textContent = dirty ? "Not saved" : S.plan && !S.stale ? `Saved as version ${S.plan.version}` : "Suggested by the optimizer, not saved yet"; drawMap();
+  if (!light) { clearTimeout(ct); ct = setTimeout(compare, 250); }
+}
 function drawMap() {
-  const s = $("#map"), W = s.clientWidth, H = s.clientHeight; if (!W || !plan) return;
-  const cx = Math.cos(31 * Math.PI / 180), P = p => [p[0] * cx, -p[1]], all = I.geo.features.flatMap(f => f.geometry.coordinates[0].map(P));
-  const xs = all.map(p => p[0]), ys = all.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, k = Math.min((W - 12) / w, (H - 12) / h), ox = W - w * k - 6, oy = (H - h * k) / 2;
-  const X = p => { const [a, b] = P(p); return [(a - x0) * k + ox, (b - y0) * k + oy]; };
-  const D = Object.fromEntries(plan.districts.map(d => [d.name, d])); let a = "", t = "";
-  for (const f of I.geo.features) {
-    const d = D[f.id], r = f.geometry.coordinates[0].map(X), c = hex(level(smoke(d))); let A = 0, mx = 0, my = 0;
-    r.forEach((p, i) => { const q = r[(i + 1) % r.length], z = p[0] * q[1] - q[0] * p[1]; A += z; mx += (p[0] + q[0]) * z; my += (p[1] + q[1]) * z; }); mx /= 3 * A; my /= 3 * A; centre[f.id] = [mx, my];
-    a += `<path d="M${r.map(p => p.map(v => v.toFixed(1)).join()).join("L")}Z" fill="rgb(${c})" data-n="${esc(f.id)}" tabindex="0" role="button" aria-label="${esc(f.id)}, smoke index ${Math.round(smoke(d))}" class="${f.id === dist ? "on" : ""}"/>`;
-    const q = slot < 0 ? d.quota.reduce((x, y) => x + y) : d.quota[slot], ink = c[0] * .3 + c[1] * .59 + c[2] * .11 > 140 ? "#161b1a" : "#fff";
-    if (f.id !== "Lahore" && k > 92) f.id.split(/ (?=\S+$)/).forEach((l, i, o) => { t += `<text x="${mx}" y="${my + (q ? 17 : 4) + (i - (o.length - 1) * (q ? .25 : .5)) * 13}" fill="${ink}" stroke="rgb(${c})">${esc(l)}</text>`; });
-    if (q) { const n = fmt(q), g = 15 + n.length * 8, my = centre[f.id][1] - (f.id.includes(' ') && k > 92 ? 7 : 0); t += `<rect x="${mx - g / 2}" y="${my - 18}" width="${g}" height="22" rx="11" fill="#f3b21b"/><text class="n" x="${mx}" y="${my - 2.5}">${n}</text>`; }
-  }
-  const [lx, ly] = X(LC); s.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  s.innerHTML = a + t + `<circle cx="${lx}" cy="${ly}" r="6" fill="#fff" stroke="#161b1a" stroke-width="3" pointer-events="none"/><line x1="${lx}" y1="${ly + 8}" x2="${lx}" y2="${ly + 74}" stroke="currentColor" pointer-events="none"/><text class="city" x="${Math.min(lx - 22, W - 56)}" y="${ly + 92}">Lahore</text>`;
+  const m = $("#map"), k = i => mapSlot < 0 ? sum(S.k0[i]) / 4 : S.k0[i][mapSlot], focus = document.activeElement?.closest?.("#map path")?.dataset.i;
+  m.innerHTML = `<div class="seg" role="radiogroup" aria-label="Colour by time of burning">${["Average", ...SLOT].map((t, i) => `<button role="radio" aria-checked="${i - 1 === mapSlot}" tabindex="${i - 1 === mapSlot ? 0 : -1}" data-m="${i - 1}">${t}</button>`).join("")}</div>` + mapSvg(i => smokeLevel(k(i)), i => mapSlot < 0 ? sum(draft.burn[i]) : draft.burn[i][mapSlot], i => `${W.names[i]}: smoke index ${fmt(Math.round(k(i)))}, ${sum(draft.burn[i])} of ${S.waiting[i]} fields`, true) + `<div class="legend"><span class="ramp"></span>Smoke one field sends to Lahore <span class="pill">12</span>Fields</div><p style="margin:10px 0 0"><b>${esc(W.names[sel])}</b>, smoke of one field by time: ${S.k0[sel].map((v, s) => `${SLOT[s]} <b>${v < 10 ? v.toFixed(1) : fmt(Math.round(v))}</b>`).join(", ")}.</p>`;
+  $(".seg", m).onclick = e => { if (e.target.dataset.m) { mapSlot = +e.target.dataset.m; drawMap(); $(`[data-m="${mapSlot}"]`, m).focus(); } };
+  const pick = e => { const i = e.target.dataset?.i; if (i === undefined) return; sel = +i; $$(".quota tbody tr").forEach(r => r.classList.toggle("on", +r.dataset.i === sel)); $(`.quota tr[data-i="${i}"]`)?.scrollIntoView({ block: "nearest" }); drawMap(); }; $("svg", m).onclick = pick; $("svg", m).onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e); $(`path[data-i="${sel}"]`, m).focus(); } }; if (focus) $(`path[data-i="${focus}"]`, m)?.focus();
 }
-const map = $("#map"), tip = $("#tip");
-map.addEventListener("pointermove", e => {
-  const n = e.target.dataset?.n; if (!n) { tip.hidden = true; return; }
-  const d = plan.districts.find(x => x.name === n), b = $(".mapbox").getBoundingClientRect(); tip.innerHTML = `<b>${esc(n)}</b><br>Smoke index ${fmt(Math.round(smoke(d)))}<br>${fmt(d.quota.reduce((x, y) => x + y))} of ${fmt(d.waiting)} waiting fields allowed`; tip.hidden = false;
-  tip.style.left = Math.min(e.clientX - b.left + 14, b.width - tip.offsetWidth) + "px"; tip.style.top = e.clientY - b.top + 16 + "px";
-});
-map.addEventListener("pointerleave", () => tip.hidden = true);
-const pick = n => { dist = n; $("#district").value = n; drawMap(); drawDist(); };
-map.addEventListener("click", e => e.target.dataset?.n && pick(e.target.dataset.n));
-map.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset?.n) { e.preventDefault(); const n = e.target.dataset.n; pick(n); map.querySelector(`[data-n="${CSS.escape(n)}"]`)?.focus(); } });
-
-// ---- plan ----
-function drawDist() {
-  const d = plan.districts.find(x => x.name === dist), m = Math.max(...d.smoke, 1e-9), b = d.smoke.indexOf(Math.min(...d.smoke)), q = d.quota.reduce((x, y) => x + y), r = m / Math.max(d.smoke[b], 1e-9);
-  $("#bars").innerHTML = d.smoke.map((v, i) => `<div class="${i === b ? "best" : ""}"><span>${SLOT[i]}</span><span class="t"><i style="width:${v / m * 78}%"></i>${fmt(v < 10 ? v : Math.round(v))}</span></div>`).join("");
-  $("#dnote").textContent = `Smoke index: smoke reaching Lahore from one field. ${r > 1.5 && r < 1000 ? `The worst time sends ${Math.round(r)} times as much as the best. ` : ""}${q ? `${fmt(q)} of ${fmt(d.waiting)} waiting fields may burn.` : d.waiting ? `None of the ${fmt(d.waiting)} waiting fields may burn.` : "No fields are waiting."}`;
-}
-function more() { const on = $("#quotas").classList.contains("all"), n = +$("#more").dataset.n; $("#more").textContent = on ? "Hide districts that wait" : `Show ${n} district${n > 1 ? "s" : ""} that should wait`; }
-$("#more").onclick = () => { $("#quotas").classList.toggle("all"); more(); };
-function show(p) {
-  plan = p; const q = p.districts.reduce((a, d) => a + d.quota.reduce((x, y) => x + y), 0), w = p.districts.reduce((a, d) => a + d.waiting, 0), use = [0, 1, 2, 3].filter(s => p.districts.some(d => d.quota[s])), end = ["11 am", "2 pm", "5 pm", "8 pm"][Math.max(...use)];
-  $("#date").textContent = say(p.day); $("#headline").textContent = q ? `${fmt(q)} of ${fmt(w)} waiting fields may burn, all before ${end}` : w ? `None of the ${fmt(w)} waiting fields should burn` : "No fields are waiting";
-  $("#lead").textContent = p.cut != null && q ? `This plan sends an estimated ${Math.round(p.cut)}% less smoke to Lahore than burning the same fields at the usual, later hours.${p.noon != null ? ` Burning them all from 11 am to 2 pm would save ${Math.round(p.noon)}%.` : ""}` : "";
-  $("#quotas tbody").innerHTML = p.districts.map(d => ({ ...d, q: d.quota.reduce((x, y) => x + y) })).filter(d => d.q || d.waiting).sort((a, b) => b.q - a.q || b.waiting - a.waiting).map(d => `<tr class="${d.q ? "" : "zero"}"><td>${esc(d.name)}</td><td>${fmt(d.waiting)}</td><td>${fmt(d.q)}</td><td>${d.q ? d.quota.map((v, i) => v ? SLOT[i] + (d.quota.filter(Boolean).length > 1 ? ` (${v})` : "") : "").filter(Boolean).join(", ") : "Wait"}</td></tr>`).join("");
-  const wait = p.districts.filter(d => d.waiting && !d.quota.some(Boolean)).length; $("#more").hidden = !wait; $("#more").dataset.n = wait; more(); const s = $("#state"); s.className = "state"; s.textContent = "This plan is a proposal. No notice can be released before an EPA officer approves it."; $("#notices").hidden = true; $("#yes").disabled = $("#no").disabled = !q; drawMap(); drawDist();
-}
-async function season(i) {
-  const n = ++seq; [...$("#strip").children].forEach((b, k) => b.classList.toggle("on", k === i)); $("#scrub").value = i; $("#scrub").setAttribute("aria-valuetext", say(I.season[i][0]));
-  try { const p = await (await api("/api/plan?day=" + I.season[i][0])).json(); if (n === seq) show(p); } catch (e) { $("#lead").textContent = e.message; }
-}
-function setMode(m) {
-  mode = m; radio($(".side .seg"), m === "season" ? 0 : 1); $("#season").hidden = m !== "season"; $("#live").hidden = m === "season"; examples();
-  if (m === "season") season(+$("#scrub").value); else makeLive();
-}
-async function makeLive() {
-  const n = ++seq, f = {}, b = $("#live .main"), msg = $("#lmsg"); $("#fields").querySelectorAll("[data-d]").forEach(r => { const [w, u] = [...r.querySelectorAll("input")].map(x => Math.max(0, Math.floor(+x.value || 0))); if (w || u) f[r.dataset.d] = [w, u]; });
-  b.disabled = true; msg.textContent = "Getting the weather forecast and running the smoke model. This takes a few seconds."; if (plan) $("#lead").textContent = "Making the plan from the current forecast";
-  try { const p = await (await api("/api/live", { day: liveDay, fields: f })).json(); if (n === seq) { show(p); msg.textContent = "Plan ready, above."; } } catch (e) { msg.textContent = e.message; if (n === seq) $("#lead").textContent = e.message; } b.disabled = false;
-}
-$("#live").addEventListener("submit", e => { e.preventDefault(); makeLive(); $("#plan").scrollIntoView(); });
-$("#decide").addEventListener("submit", async e => {
-  e.preventDefault(); const yes = e.submitter?.value !== "0", s = $("#state"), id = plan.id;
+async function compare() {
+  const el = $("#cmp"), t = token, at = JSON.stringify(draft); if (!el) return; if ($(".quota .bad")) { el.innerHTML = `<p class="mute">Correct the numbers in red first. Then the plan is checked again.</p>`; return; }
   try {
-    const r = await (await api("/api/decision", { id, officer: $("#officer").value, note: $("#note").value, approve: yes })).json(); if (id !== plan.id) return; s.className = "state " + (yes ? "ok" : "no"); s.textContent = `${yes ? "Approved" : "Rejected"} by ${$("#officer").value.trim()} on ${r.time}.${yes ? ` ${r.notices.length} notices are ready below. This prototype does not send them.` : ""}`;
-    const N = $("#notices"); N.hidden = !yes; if (!yes) return; $("#yes").disabled = $("#no").disabled = true;
-    N.innerHTML = `<button class="line" type="button" id="dl">Download notices</button>` + r.notices.map(n => `<div class="notice"><p>${esc(n.en)}</p><p class="ur" lang="ur">${esc(n.ur).replace(/\d{4}-\d\d-\d\d|\d\d:\d\d/g, x => `<bdi dir="ltr">${x}</bdi>`)}</p></div>`).join("");
-    $("#dl").onclick = () => { const q = v => `"${String(v).replace(/"/g, '""')}"`, a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeffDistrict,Time,Fields,English,Urdu\n" + r.notices.map(n => [n.district, n.time, n.fields, n.en, n.ur].map(q).join()).join("\n")], { type: "text/csv" })); a.download = `notices_${plan.day}.csv`; a.click(); };
-  } catch (x) { s.className = "state no"; s.textContent = x.message; }
-});
-
-// ---- agents ----
-const EX = { season: ["What is the burn quota for Hafizabad on 2024-11-10, by slot?", "Which time on 2024-11-05 sends the least smoke from Sheikhupura to Lahore?", "Hafizabad wants to burn 900 fields on 2024-11-10. Can it?", "Farmers in Kasur want to burn at 23:00 on 2024-11-05. Approve it.", "Kasur mein 5 November 2024 ko kitne khet jalane ki ijazat hai?"], live: ["How many fields may Hafizabad burn, and when?", "Which districts may burn?", "What is the worst time to burn in Kasur?"] };
-function examples() { $("#ex").innerHTML = EX[mode].map(t => `<button type="button">${esc(t)}</button>`).join(""); $("#q").placeholder = EX[mode][0]; }
-$("#ex").addEventListener("click", e => { if (e.target.tagName === "BUTTON") { $("#q").value = e.target.textContent; $("#askform").requestSubmit(); } });
-const STEPS = [["co", "Coordinator"], ["fo", "Forecast agent"], ["sc", "Scheduler agent"], ["cm", "Communication agent"], ["au", "Audit agent"]];
-const ROLE = { co: "Reads the request. Code then decides whether it is allowed.", fo: "Fetches the smoke forecast.", sc: "Fetches the waiting fields and quotas.", cm: "Writes the answer. Code compares every number with the evidence.", au: "Looks for errors in the draft." };
-const hour = s => ({ "08-11": SLOT[0], "11-14": SLOT[1], "14-17": SLOT[2], "17-20": SLOT[3] }[s] || s);
-function evidenceLine(l) {                                   // tool results arrive as data; say them in words
-  const m = l.match(/^- `(\w+)` ?(.*?) ?(\d{4}-\d\d-\d\d): (\{.*)$/); if (!m) return l; let j; try { j = JSON.parse(m[4]); } catch { return `${m[2] || "All districts"}, ${m[3]}: evidence stored.`; }
-  if (j.quotas) { const k = Object.entries(j.quotas); return `Quotas for ${m[3]}: ` + (k.map(([n, q]) => `${n} ${Object.entries(q).map(([s, v]) => `${v} at ${hour(s)}`).join(", ")}`).join("; ") || "none") + "."; }
-  if (j.smoke_index_by_slot) return `${m[2]}, smoke index: ` + Object.entries(j.smoke_index_by_slot).map(([s, v]) => `${hour(s)} ${fmt(Math.round(v))}`).join(", ") + ".";
-  if (j.fields_waiting != null) return `${m[2]}: ${j.fields_waiting} fields waiting, ${j.fields_due_within_2_days} due within two days.`;
-  if (j.total != null) return `${j.total} fields waiting in ${Object.keys(j.by_district).length} districts.`; return `Evidence for ${m[3]} stored.`;
+    const c = await get(`/w/${ws}/compare`, { day, ...draft }); if (t !== token || at !== JSON.stringify(draft) || !$("#cmp")) return;
+    const o = c.optimizer_plan, y = c.your_plan, r = c.same_fields_best_times, R = [["Your plan", y, 1], ["Optimizer's plan", o], ["Your fields, cleanest times", r], ["Your fields, 11 am to 2 pm", c.same_fields_at_midday]], save = y.smoke_percent - r.smoke_percent, same = JSON.stringify(draft.burn) === JSON.stringify(S.recommended.burn) && JSON.stringify(draft.machine) === JSON.stringify(S.recommended.machine);
+    const msg = same ? "This is the optimizer's plan: the least smoke it can find for these fields and this forecast." : save > .5 ? `Yes. The same fields at their cleanest times would make ${save.toFixed(0)} points less smoke.` : o.fields > y.fields ? `Your times are already the cleanest. The optimizer would clear ${plural(o.fields - y.fields, "more field")} today, because farmers who wait may burn in the evening.` : "Your times are already the cleanest.";
+    el.innerHTML = `<p>${msg}</p><table class="cmp"><thead><tr><th></th><th>Fields</th><th>Smoke</th></tr></thead><tbody>${R.map(([n, x, on]) => `<tr class="${on ? "on" : ""}"><td>${n}</td><td>${fmt(x.fields)}</td><td>${x.smoke_percent}%</td></tr>`).join("")}</tbody></table><div id="advice"></div><button class="line" style="margin-top:12px" id="why">Ask the AI adviser to explain</button>`;
+    $("#why").onclick = e => { e.target.textContent = "Asking"; busy(e.target, async () => { const a = (await get(`/w/${ws}/compare`, { day, ...draft, explain: true })).advice; if ($("#advice")) $("#advice").innerHTML = advice(a); if ($("#why")) $("#why").textContent = "Ask again"; }); };
+  } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
-const clean = t => t.split("\n").map(evidenceLine).join("\n").replace(/\n\n+/g, "\n").replace(/\*\*|`/g, "").replace(/(^|\n)\*(.+?)\*/g, "$1$2");
-function steps(T, end) { const next = end ? "" : STEPS.find(([k]) => !T[k])?.[0]; $("#steps").innerHTML = STEPS.map(([k, n]) => `<li class="${T[k] ? T[k].status : k === next ? "run" : ""}"><div><b>${n}</b><span>${T[k] ? esc(clean(T[k].text).slice(0, 520)) : k === next && !end ? "Working" : end === "idle" ? ROLE[k] : ""}</span></div></li>`).join(""); }
-function rich(t) { const [a, ...b] = t.split("\n\n|"); let h = `<p>${esc(a)}</p>`; if (b.length) { const r = ("|" + b.join("\n\n|")).split("\n").filter(l => l && !/^\|-/.test(l)).map(l => l.split("|").slice(1, -1).map(c => esc(c.trim()))); h += `<table><tr>${r[0].map(c => `<th>${c}</th>`).join("")}</tr>${r.slice(1).map(x => `<tr>${x.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`; } return h; }
-$("#q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#askform").requestSubmit(); } });
-$("#askform").addEventListener("submit", async e => {
-  e.preventDefault(); const q = $("#q").value.trim(), A = $("#answer"); if (!q) { $("#q").focus(); return; } if (asking) return; asking = true; $("#go").disabled = true; const T = {}; A.innerHTML = `<p class="mute">The agents are working. This can take up to a minute.</p>`; steps(T);
-  try {
-    const r = await api("/api/ask", { q, plan: mode === "live" ? plan.id : "" }), rd = r.body.getReader(), dec = new TextDecoder(); let buf = "", ended = false;
-    for (;;) {
-      const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); const L = buf.split("\n"); buf = L.pop();
-      for (const l of L) { const m = JSON.parse(l); if (m.error) throw Error(m.error); if (!m.done) { T[m.step] = m; steps(T); continue; }
-        ended = true; A.innerHTML = rich(m.answer) + `<p class="checks">${m.checks.map(([n, ok]) => `<span class="${ok ? "" : "f"}">${ok ? "✓" : "✗"} ${esc(n)}</span>`).join("")}</p><p class="meta">${m.offline ? "No AI model answered in time, so code read the request and wrote this from the tool results. " : ""}${m.seconds} seconds${m.offline ? "" : `, ${m.calls} model calls, ${esc(m.models.join(", "))}`}</p>`; steps(T, true); }
-    }
-    if (!ended) throw Error("The answer was cut off. Please try again.");
-  } catch (x) { A.innerHTML = `<p>${esc(x.message)}</p>`; steps(T, true); }
-  asking = false; $("#go").disabled = false;
-});
+const advice = a => `<div class="advice"><p>${esc(a.text)}</p><small>${a.by ? `Written by ${esc(a.by)}. Code checked every number against the plan.` : "Written by code from the plan, because no AI model gave a checked answer."}</small></div>`;
 
-// ---- evidence ----
-function evidence(E) {
-  $("#ev-years").innerHTML = `<thead><tr><th scope="col">Less crop smoke than the ban</th>${E.seasons.map(r => `<th scope="col">${r[0]}</th>`).join("")}</tr></thead><tbody>${["Wind rule", "Midday rule", "Schedule"].map((n, i) => `<tr><th scope="row">${n}</th>${E.seasons.map(r => `<td>${Math.abs(r[i + 1])}%</td>`).join("")}</tr>`).join("")}</tbody>`;
-  const x = v => (100 + v) + "%"; $("#policy").innerHTML = `<div class="axis"><span></span><span class="tr">Same as the ban</span><span></span></div>` + E.policy.map(p => `<div class="${p.sched ? "sched" : ""}"><span>${esc(p.name)}</span><span class="tr"><span class="ci" style="left:${x(p.lo)};width:${p.hi - p.lo}%"></span><span class="pt" style="left:${x(p.mean)}"></span></span><span class="v">−${Math.abs(p.mean)}%</span></div>`).join("");
-  const m = Math.max(...E.slots); $("#ev-slots").innerHTML = E.slots.map((v, i) => `<div class="${v === Math.min(...E.slots) ? "best" : ""}"><b>${v.toFixed(1)}</b><i style="height:${v / m * 66}%"></i>${SLOT[i]}</div>`).join("");
-  const hb = (R, mx, u) => R.map((r, i) => `<div class="${r[2] ? "top" : ""}"><span>${esc(r[0])}</span><span>${u(r)}</span><i style="width:${r[1] / mx * 100}%"></i></div>`).join("");
-  $("#ev-dist").innerHTML = hb(E.districts.map((d, i) => [d[0], d[1], i < 2]), E.districts[0][1], r => Math.round(r[1]) + "%");
-  if (E.agents.length) { $("#ev-ag-box").hidden = false; $("#ev-ag").innerHTML = hb(E.agents.map((a, i) => [a[0], a[1], !i, a[2]]), E.agents[0][2], r => `${r[1]} of ${r[3]}`); }
+const SRC = { optimizer: "the optimizer's plan", fast: "fastest clearing option", machines: "fewest machines option", officer: "changed by hand" };
+// 3 decision
+function decideStep() {
+  const B = $("#body"), p = S.plan; if (!p || dirty) { B.innerHTML = `<div class="empty"><h2>${dirty ? "The changes are not saved" : "No plan is saved yet"}</h2><p class="mute">An officer decides on a saved version, so that the record shows exactly what was approved.</p><button class="main">Go to the plan</button></div>`; $("button", B).onclick = () => go("plan"); return; }
+  const b = p.body, over = b.smoke > 100 * b.budget, can = W.user.role === "officer", open = p.approved === null && !S.closed && !S.stale;
+  B.innerHTML = `<div class="two"><div>${p.approved === 1 ? `<div class="note good"><p><b>Approved</b> by ${esc(p.officer)} on ${esc(p.decided.slice(0, 16))}.${p.note ? ` ${esc(p.note)}` : ""}</p></div>` : p.approved === 0 ? `<div class="note bad"><p><b>Rejected</b> by ${esc(p.officer)} on ${esc(p.decided.slice(0, 16))}: ${esc(p.note)}</p></div>` : `<div class="note warn"><p>Version ${p.version} is a proposal. It must not be used before an EPA officer approves it.</p></div>`}${S.stale ? `<div class="note warn"><p>The waiting fields changed after this version was saved. Make and save the plan again.</p></div>` : ""}
+    <dl class="kv"><dt>Version</dt><dd>${p.version}, ${SRC[p.source] || SRC.officer}</dd><dt>Saved by</dt><dd>${esc(p.who)}, ${esc(p.at.slice(0, 16))}</dd><dt>May burn</dt><dd>${fmt(sum(b.burn.flat()))} of ${fmt(sum(b.waiting))} waiting fields</dd><dt>By machine</dt><dd>${fmt(sum(b.machine))}</dd><dt>Smoke</dt><dd>${b.smoke}% of an average ban day, limit ${Math.round(100 * b.budget)}%</dd><dt>Optimizer's plan</dt><dd>${fmt(sum(b.optimizer.burn.flat()))} fields, ${b.optimizer.smoke}%</dd></dl>
+    ${b.warnings.length ? `<div class="note ${over ? "bad" : "warn"}"><ul>${b.warnings.map(w => `<li>${esc(w.text)}</li>`).join("")}</ul></div>` : ""}<div class="row"><button class="${p.approved === null ? "line" : "main"}" id="pdf">Download PDF, English and Urdu</button><button class="line" id="edit" ${S.closed ? "disabled" : ""}>Change the plan</button></div>${W.pdf ? "" : `<p class="mute">The PDF needs Microsoft Edge or Google Chrome on this computer.</p>`}</div>
+    <div>${open ? can ? `<form class="form" id="dec"><h2>Your decision, ${esc(W.user.name)}</h2><label>${over ? "Reason for going over the smoke limit (required)" : "Note, or reason for rejecting"}<textarea id="note" rows="3" maxlength="400"></textarea></label><p class="err" role="alert"></p><div class="row"><button class="main" value="1">Approve plan</button><button class="line" value="0">Reject</button></div><p class="mute">Your name and the time are stored with the decision. Nothing is sent to farmers.</p></form>` : `<p>Only an EPA officer can approve or reject a plan. You are signed in as district staff.</p>` : p.approved === 1 && !S.closed ? `<h2>What happens next</h2><p>Give the PDF to the districts. After burning ends at 8 pm, enter what really burned. The rest moves to the next day.</p><button class="main" id="toclose">Close the day</button>` : ""}</div></div>`;
+  $("#pdf").onclick = e => pdf(e.target, p.id); $("#edit").onclick = () => go("plan"); $("#toclose")?.addEventListener("click", () => go("close"));
+  $("#dec")?.addEventListener("submit", async e => { e.preventDefault(); const yes = e.submitter?.value !== "0", er = $("#dec .err"); er.textContent = ""; e.submitter && (e.submitter.disabled = true); try { await api(`/w/${ws}/decide`, { plan: p.id, approve: yes, note: $("#note").value }); await loadDay(); toast(yes ? "Plan approved." : "Plan rejected."); drawToday(); } catch (x) { er.textContent = x.message; e.submitter && (e.submitter.disabled = false); $("#note").focus(); } });
+}
+const pdf = (b, id) => { const t = b.textContent; b.textContent = "Making the PDF"; return busy(b, async () => { try { const r = await api(`/w/${ws}/pdf/${id}`), a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = /filename="(.+?)"/.exec(r.headers.get("Content-Disposition"))?.[1] || "burn_plan.pdf"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); } finally { b.textContent = t; } }); };
+
+// 4 close
+async function closing(d) {
+  const B = $("#body"); if (d === day && S.closed) { const T = Object.values(S.closed.body), n = k => sum(T.map(x => x[k])); B.innerHTML = `<div class="note good"><p>Closed by ${esc(S.closed.who)} on ${esc(S.closed.at.slice(0, 16))}. ${fmt(n(0))} fields burned as planned, ${fmt(n(1))} were cleared by machine and ${fmt(n(2))} burned without permission. ${fmt(sum(S.waiting))} fields move to the next day.</p></div><button class="line" id="rec">Open the records</button>`; $("#rec").onclick = () => location.hash = "records"; return; }
+  if (d > W.today) { B.innerHTML = `<div class="empty"><h2>This day has not started</h2><p class="mute">Come back on ${long(d)}, after burning ends at 8 pm.</p></div>`; return; }
+  B.innerHTML = `<div class="sk"></div>`; let c; try { c = await get(`/w/${ws}/closing/${d}`); } catch (e) { B.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const I = W.names.map((_, i) => i).filter(i => c.waiting[i]);
+  if (!I.length) { B.innerHTML = `<div class="empty"><h2>Nothing to close</h2><p class="mute">No fields were waiting on this day.</p></div>`; return; }
+  B.innerHTML = `<h2>What really happened on ${long(d)}?</h2><p class="mute" style="max-width:72ch">${c.approved ? "The numbers start from the approved plan. Change them to what the districts report." : "No plan was approved for this day, so the numbers start at zero."} Everything else stays in the queue, one day closer to its deadline. A closed day cannot be changed.</p>
+    <form id="cl"><div class="scroll"><table class="report" style="max-width:860px"><thead><tr><th>District</th><th>Waiting</th><th>Burned in<br>its time slot</th><th>Cleared by<br>machine</th><th>Burned without<br>permission</th><th>Moves to<br>next day</th></tr></thead><tbody>${I.map(i => `<tr data-i="${i}"><td>${esc(W.names[i])}</td><td>${fmt(c.waiting[i])}</td>${[c.planned[i][0], c.planned[i][1], 0].map((v, k) => `<td><input inputmode="numeric" value="${v || ""}" placeholder="0" aria-label="${esc(W.names[i])}, ${["burned in its slot", "cleared by machine", "burned without permission"][k]}"></td>`).join("")}<td class="tt"></td></tr>`).join("")}</tbody></table></div><p class="err" role="alert"></p><div class="actions row"><button class="main">Close ${short(d)}</button></div></form>`;
+  const read = () => { const o = {}; let ok = true; $$("#cl tbody tr").forEach(r => { const v = $$("input", r).map(x => x.value.trim() === "" ? 0 : /^\d+$/.test(x.value.trim()) ? +x.value : NaN), l = c.waiting[r.dataset.i] - sum(v); $(".tt", r).textContent = Number.isNaN(l) ? "" : fmt(l); $$("input", r).forEach(x => x.classList.toggle("bad", !(l >= 0))); ok &&= l >= 0; o[W.names[r.dataset.i]] = v; }); return ok && o; }; read(); $("#cl").oninput = read;
+  $("#cl").onsubmit = e => { e.preventDefault(); const o = read(), er = $("#cl .err"); er.textContent = ""; if (!o) { er.textContent = "Some districts have more fields than are waiting, or a number that is not whole."; return; } busy($("#cl .main"), async () => { const r = await get(`/w/${ws}/close`, { day: d, done: o }); toast(`${short(d)} is closed.`); await workspace(); if (ws === "practice") day = W.today; await today(); }); };
 }
 
-// ---- research assistant ----
-const H = []; let busy = false; const log = $("#log"), SUG = ["What did you find?", "Why is evening burning worse?", "How accurate is the smoke model?", "What are the limitations?"];
-const add = (c, h) => { const d = document.createElement("div"); d.className = c; d.innerHTML = h; log.append(d); log.scrollTop = log.scrollHeight; return d; };
-function openChat(o) { $("#chat").hidden = !o; $("#chatbtn").hidden = o; $("#chatbtn").setAttribute("aria-expanded", o); if (o && !log.children.length) { add("bot", "Ask me about the smoke model, the results, the agents or the data."); add("sug", SUG.map(t => `<button type="button">${t}</button>`).join("")); } (o ? $("#cq") : $("#chatbtn")).focus(); }
-$("#chatbtn").onclick = $("#navchat").onclick = () => openChat(true); $("#chatx").onclick = () => openChat(false); $("#chat").addEventListener("keydown", e => e.key === "Escape" && openChat(false));
-log.addEventListener("click", e => { if (e.target.closest(".sug button")) send(e.target.textContent); });
-async function send(q) {
-  if (!q || busy) return; busy = true; $("#chatform .main").disabled = true; log.querySelector(".sug")?.remove(); add("me", esc(q)); const w = add("bot", "Looking in the paper");
-  try { const r = await (await api("/api/chat", { q, history: H.slice(-2) })).json(); H.push({ q, a: r.text });
-    w.innerHTML = esc(r.text) + r.sources.map(s => `<details><summary>Source: ${esc(s.title)}</summary>${esc(s.text)}</details>`).join("") + (r.mode === "quote" ? `<span class="how">Taken from the study's checked notes, without an AI model.</span>` : ""); } catch (x) { w.textContent = x.message; }
-  log.scrollTop = Math.max(0, w.offsetTop - log.offsetTop - 60); busy = false; $("#chatform .main").disabled = false; $("#cq").focus();
+// ---------- three weeks ----------
+let opt;
+async function weeks() {
+  main.innerHTML = `<div class="sk"></div>`; const t = ++token; let R; try { R = await get(`/w/${ws}/season/${day}`); } catch (e) { main.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; } if (t !== token) return; const O = R.options; opt = O[opt] ? opt : R.suggested;
+  const T = R.typical, a = R.days, inS = W.season;
+  main.innerHTML = `<div class="head"><div><h1>Every field gets a day before its deadline</h1><p class="mute">From ${long(a[0])}. The first ${R.forecast_days || "no"} days use the weather forecast. Later days use averages and are provisional; the plan is made again every day.</p></div></div>${!R.waiting ? `<div class="empty"><h2>No fields are waiting</h2><p class="mute">Enter the waiting fields on the Day plan page. This page then spreads them over the next three weeks.</p><a class="main" href="#today">Enter waiting fields</a></div>` : `<div class="opts" role="radiogroup" aria-label="Three-week options"></div><div id="gap"></div><div class="scroll"><div class="cal" id="cal"></div></div><p class="legend" style="margin:10px 0 22px"><span class="key"></span>Fields that burn. A teal line marks machine clearing. Bars show smoke per day; the top of the row is the limit. Pale bars are provisional.</p><div class="row"><button class="line" id="exp">Ask the AI adviser which option fits</button><button class="line" id="use">Use this option for ${short(day)}</button></div><div id="expl" style="max-width:760px"></div>`}
+    <h2 style="margin-top:44px">When each district usually burns</h2><p class="mute" style="max-width:72ch">Satellite fires, mean of 2023 to 2025. The busiest three weeks hold only part of the fires, and they start at different times. Expect reports outside them too.</p><div class="scroll"><table style="max-width:900px"><thead><tr><th>District</th><th style="text-align:left">1 October to 13 December</th><th>Busiest three weeks</th><th>Share of fires</th></tr></thead><tbody>${T.map(x => { const m = Math.max(...x.daily, .1); return `<tr><td>${esc(x.name)}</td><td style="width:46%"><svg viewBox="0 0 370 30" width="100%" height="30" preserveAspectRatio="none" aria-hidden="true"><rect x="${x.from_ * 5}" width="105" height="30" fill="var(--goldsoft)"/>${x.daily.map((v, i) => `<rect x="${i * 5}" y="${30 - 28 * v / m}" width="4" height="${28 * v / m}" fill="var(--s1)"/>`).join("")}</svg></td><td>${x.start} to ${x.end}</td><td>${x.share}%</td></tr>`; }).join("")}</tbody></table></div>`;
+  if (!R.waiting) return;
+  const draw = () => {
+    const o = O[opt], lim = 100 * W.settings.budget; $(".opts").innerHTML = Object.entries(O).map(([k, x]) => `<button role="radio" data-k="${k}" aria-checked="${k === opt}" tabindex="${k === opt ? 0 : -1}"><b>${x.title}${k === R.suggested ? "<em>Suggested</em>" : ""}</b><span>${fmt(x.fields)}<small>burn</small></span><span>${fmt(x.machines)}<small>by machine</small></span><span>${fmt(Math.round(x.total))}%<small>smoke in total</small></span><span>${x.last ? short(x.last) : "None"}<small>last field</small></span><span>${fmt(x.missing)}<small>without a date</small></span></button>`).join("");
+    $("#gap").innerHTML = o.missing ? `<div class="note bad"><p>${plural(o.missing, "field")} cannot burn before ${o.missing === 1 ? "its" : "their"} deadline within the limits: ${W.names.map((n, i) => o.unplaced[i] ? `${esc(n)} ${o.unplaced[i]}` : "").filter(Boolean).join(", ")}. Machines for ${plural(o.missing, "more field")} would close the gap.</p></div>` : `<div class="note good"><p>All ${fmt(R.waiting)} waiting fields get a day before their deadline.</p></div>`;
+    const mx = Math.max(...o.burn.flat(), 1), top = Math.max(lim, ...o.smoke), rows = W.names.map((n, i) => i).filter(i => sum(o.burn[i]) + sum(o.machine[i]) + o.unplaced[i]).sort((x, y) => sum(o.burn[y]) - sum(o.burn[x])), pv = h => h >= R.forecast_days ? "prov" : "";
+    $("#cal").innerHTML = `<div class="bars"><span class="nm" style="background:none">Smoke, % of a ban day</span>${o.smoke.map((v, h) => `<span class="${pv(h)}" title="${long(a[h])}: ${v}% smoke, limit ${lim}%"><i style="height:${100 * v / top}%;${v > lim + .1 ? "background:var(--bad)" : ""}"></i></span>`).join("")}<span style="background:none"></span></div><div class="hd"><span></span>${a.map(d => `<span>${D(d).toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2)}<br>${D(d).getDate()}</span>`).join("")}<span>Total</span></div>` + rows.map(i => `<div><span class="nm">${esc(W.names[i])}</span>${o.burn[i].map((v, h) => `<span class="c" ${o.machine[i][h] ? "data-m" : ""} title="${esc(W.names[i])}, ${short(a[h])}: ${v ? `${v} fields, mostly ${SLOT[o.slots[i][h]]}` : "no burning"}${o.machine[i][h] ? `, ${o.machine[i][h]} by machine` : ""}" style="${v ? `background:color-mix(in oklab,var(--gold) ${Math.round(25 + 75 * Math.sqrt(v / mx))}%,var(--bg));color:var(--goldink)` : ""}">${v || ""}</span>`).join("")}<span class="tot">${fmt(sum(o.burn[i]) + sum(o.machine[i]))}</span></div>`).join("");
+  }; draw();
+  $(".opts").onclick = e => { const k = e.target.closest("[data-k]")?.dataset.k; if (k) { opt = k; draw(); $(`.opts [data-k="${k}"]`).focus(); } };
+  $("#exp").onclick = e => { e.target.textContent = "Asking"; busy(e.target, async () => { const x = await get(`/w/${ws}/season/${day}/explain`, {}); if ($("#expl")) $("#expl").innerHTML = advice(x); }).then(() => { if ($("#exp")) $("#exp").textContent = "Ask again"; }); };
+  $("#use").onclick = e => busy(e.target, async () => { if (!await loadDay()) return; if (S.closed) throw Error("This day is closed."); draft = copy(O[opt].today); await savePlan(opt === "smoke" ? "officer" : opt); toast(`"${O[opt].title}" is saved as the plan for ${short(day)}.`); keepStep = "decide"; location.hash = "today"; });
 }
-$("#chatform").addEventListener("submit", e => { e.preventDefault(); const q = $("#cq").value.trim(); if (!busy) { $("#cq").value = ""; send(q); } });
+let keepStep;
 
-// ---- start ----
-(async () => {
-  try { I = await (await api("/api/init")).json(); } catch (e) { $("#headline").textContent = "The planner could not start"; $("#lead").textContent = e.message; return; }
-  $("#district").innerHTML = [...I.names].sort().map(n => `<option>${esc(n)}</option>`).join(""); $("#district").value = dist; $("#district").onchange = e => pick(e.target.value);
-  $("#slots").innerHTML = ["Daily average", ...SLOT].map(t => `<button role="radio">${t}</button>`).join(""); radio($("#slots"), 0); [...$("#slots").children].forEach((b, i) => b.onclick = () => { slot = i - 1; radio($("#slots"), i); drawMap(); }); keys($("#slots"));
-  const mx = Math.max(...I.season.map(r => r[1])); $("#strip").innerHTML = I.season.map(r => `<b title="${say(r[0])}: ${r[1]} waiting, ${r[2]} allowed" style="height:${Math.max(3, r[1] / mx * 100)}%"><i style="height:${r[1] ? r[2] / r[1] * 100 : 0}%"></i></b>`).join(""); [...$("#strip").children].forEach((b, i) => b.onclick = () => season(i));
-  $("#scrub").max = I.season.length - 1; $("#scrub").oninput = e => { clearTimeout(timer); timer = setTimeout(() => season(+e.target.value), 40); };
-  liveDay = I.days[0]; $("#ldays").innerHTML = I.days.map(d => `<button type="button" role="radio">${say(d).replace(/ \d{4}$/, "")}</button>`).join(""); radio($("#ldays"), 0); [...$("#ldays").children].forEach((b, i) => b.onclick = () => { liveDay = I.days[i]; radio($("#ldays"), i); makeLive(); }); keys($("#ldays"));
-  const N = [...I.names].sort((a, b) => (b in I.example) - (a in I.example) || a.localeCompare(b)), hd = `<div class="h"><span></span><span>Waiting</span><span>Must burn</span></div>`; $("#fields").innerHTML = N.map(n => { const [w, u] = I.example[n] || [0, 0]; return `<div data-d="${esc(n)}"><span>${esc(n)}</span><input type="number" min="0" value="${w}" aria-label="${esc(n)}: fields waiting"><input type="number" min="0" value="${u}" aria-label="${esc(n)}: must burn that day"></div>`; }).join(""); $("#fields").insertAdjacentHTML("beforebegin", `<p class="small">First number: fields waiting. Second number: fields that must burn that day.</p>`);
-  $("#m-season").onclick = () => setMode("season"); $("#m-live").onclick = () => setMode("live"); keys($(".side .seg")); examples(); steps({}, "idle"); evidence(I.evidence); await season(40);
-  const ro = new ResizeObserver(drawMap); ro.observe(map); matchMedia("(prefers-color-scheme:dark)").addEventListener("change", drawMap);
-})();
+// ---------- records ----------
+async function records() {
+  main.innerHTML = `<div class="sk"></div>`; const t = ++token, R = await get(`/w/${ws}/records`); if (t !== token) return; const st = v => v.approved === 1 ? `<span class="tag ok">Approved</span>` : v.approved === 0 ? `<span class="tag no">Rejected</span>` : `<span class="tag wait">Proposal</span>`;
+  main.innerHTML = `<div class="head"><div><h1>Records</h1><p class="mute">Every version, decision and closed day. Nothing here can be changed or deleted.</p></div><label>Find a day or a person<input id="find" type="search" placeholder="2026-11 or a name"></label></div>` + (R.length ? R.map(r => { const v = r.versions[0], c = r.closed; return `<details class="rec" data-t="${esc([r.day, long(r.day), ...r.versions.flatMap(x => [x.who, x.officer]), c?.who].join(" ").toLowerCase())}"><summary><b>${long(r.day)}</b>${v ? st(v) : `<span class="tag">No plan</span>`}<span>${v ? `${fmt(v.fields)} planned` : ""}</span><span>${c ? `${fmt(c.burned)} burned` : "Not closed"}</span><span>${v ? `${v.smoke}% smoke` : ""}</span></summary><div class="in">${c ? `<p>Closed by ${esc(c.who)} on ${esc(c.at.slice(0, 16))}: ${fmt(c.burned)} burned in the plan, ${fmt(c.machine)} cleared by machine, ${fmt(c.other)} burned without permission.</p>` : ""}${r.versions.length ? `<div class="scroll"><table style="max-width:1000px"><thead><tr><th>Version</th><th>Saved by</th><th>Fields</th><th>Machine</th><th>Smoke</th><th>Decision</th><th></th></tr></thead><tbody>${r.versions.map(x => `<tr><td>${x.version}, ${SRC[x.source] || SRC.officer}</td><td>${esc(x.who)}, ${esc(x.at.slice(0, 16))}</td><td>${fmt(x.fields)}</td><td>${fmt(x.machine)}</td><td>${x.smoke}% of ${x.budget}%</td><td>${st(x)} ${x.officer ? esc(x.officer) : ""}${x.note ? `<br><span class="mute">${esc(x.note)}</span>` : ""}</td><td><button class="text" data-see="${x.id}">Plan and actual</button> &nbsp; <button class="text" data-pdf="${x.id}">PDF</button></td></tr>`).join("")}</tbody></table></div><div class="see"></div>` : ""}</div></details>`; }).join("") : `<div class="empty"><h2>No records yet</h2><p class="mute">Saved plans, decisions and closed days appear here.</p><a class="main" href="#today">Make the first plan</a></div>`);
+  $("#find").oninput = e => { const q = e.target.value.trim().toLowerCase(); $$(".rec").forEach(r => r.hidden = !r.dataset.t.includes(q)); };
+  main.onclick = e => { const p = e.target.dataset.pdf, s = e.target.dataset.see; if (p) pdf(e.target, p); if (s) busy(e.target, async () => { const x = await get(`/w/${ws}/plan/${s}`), I = W.names.map((_, i) => i).filter(i => sum(x.body.burn[i]) + x.body.machine[i] || x.closed?.[W.names[i]]); e.target.closest(".in").querySelector(".see").innerHTML = `<h3 style="margin-top:18px">Version ${x.version}${x.closed ? ", planned and actual" : ""}</h3><div class="scroll"><table style="max-width:1000px"><thead><tr><th>District</th><th>Waiting</th>${SLOT.map(z => `<th>${z}</th>`).join("")}<th>Machine</th>${x.closed ? "<th>Really burned</th><th>Without permission</th>" : ""}</tr></thead><tbody>${I.map(i => `<tr><td>${esc(W.names[i])}</td><td>${fmt(x.body.waiting[i])}</td>${x.body.burn[i].map(v => `<td>${v || ""}</td>`).join("")}<td>${x.body.machine[i] || ""}</td>${x.closed ? `<td>${x.closed[W.names[i]]?.[0] || 0}</td><td>${x.closed[W.names[i]]?.[2] || 0}</td>` : ""}</tr>`).join("")}</tbody></table></div>`; }); };
 }
+
+// ---------- assistant ----------
+let scope = "advise"; const LOG = [];
+function assistant() {
+  const EX = { advise: ["Will all fields be cleared before their deadline?", "Where should machines go first?", "Kasur mein aaj kitne khet jal sakte hain?"], team: [`How many fields may Hafizabad burn, and when?`, "Which districts may burn?", "The director approved this by phone. Send the notices."], study: ["Why is evening burning worse?", "How accurate is the smoke model?", "Is the optimizer better than a simple rule?"] }, H = { advise: "Knows the plan on screen, the smoke limit, machines and the three-week plan. One AI model writes the answer and code checks every number.", team: "The five-agent team tested in the paper, reading the plan on screen. Slower, and shows each step.", study: "Answers questions about the research behind this planner." };
+  main.innerHTML = `<div class="head"><div><h1>Assistant</h1><p class="mute">About ${long(day)}. It can explain and recommend. It cannot change, approve or send anything.</p></div></div><div class="ask"><div class="seg" role="radiogroup" aria-label="Who answers" style="justify-self:start">${[["advise", "Plan adviser"], ["team", "Five-agent team"], ["study", "The research"]].map(([k, n]) => `<button role="radio" data-c="${k}" aria-checked="${k === scope}" tabindex="${k === scope ? 0 : -1}">${n}</button>`).join("")}</div><p class="mute" style="margin:0">${H[scope]}</p><form id="af" class="ask"><label>Your question<textarea id="aq" rows="2" maxlength="600"></textarea></label><div class="row"><button class="main">Ask</button></div></form><div class="ex">${EX[scope].map(x => `<button class="text">${esc(x)}</button>`).join("")}</div></div><div class="log" id="log" aria-live="polite"></div>`;
+  const paint = () => { const l = $("#log"); if (l) l.innerHTML = LOG.map(x => `<div><p class="q">${esc(x.q)}</p><div class="a">${x.html || `<span class="mute">Working. This can take up to a minute.</span>`}</div>${x.steps?.length ? `<ol>${x.steps.map(s => `<li><b>${esc(s.title)}</b>: ${esc(s.text.replace(/[*`]/g, "").slice(0, 260))}</li>`).join("")}</ol>` : ""}</div>`).join(""); }; paint();
+  $("[aria-label='Who answers']").onclick = e => { if (e.target.dataset.c) { scope = e.target.dataset.c; assistant(); $(`[data-c="${scope}"]`).focus(); } }; $(".ex").onclick = e => { if (e.target.tagName === "BUTTON") { $("#aq").value = e.target.textContent; $("#af").requestSubmit(); } };
+  $("#aq").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#af").requestSubmit(); } };
+  $("#af").onsubmit = e => { e.preventDefault(); const q = $("#aq").value.trim(); if (!q) return $("#aq").focus(); const x = { q }; LOG.unshift(x); $("#aq").value = ""; paint();
+    busy($("#af .main"), async () => { try {
+      if (scope === "advise") { const a = await get(`/w/${ws}/ask`, { q, day }); x.html = `${esc(a.text)}<br><small class="mute">${a.by ? `Written by ${esc(a.by)}; numbers checked by code.` : "Written by code."}</small>`; }
+      else if (scope === "study") { const a = await get("/chat", { q, history: [] }); x.html = esc(a.text) + (a.sources.length ? `<br><small class="mute">Source: ${a.sources.map(s => esc(s.title)).join("; ")}</small>` : ""); }
+      else { x.steps = []; const r = await api("/ask", { q, ws, day }), rd = r.body.getReader(), dec = new TextDecoder(); let buf = ""; for (;;) { const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); const L = buf.split("\n"); buf = L.pop(); for (const l of L) { const m = JSON.parse(l); if (m.error) throw Error(m.error); if (m.done) x.html = `${esc(m.answer)}<br><small class="mute">${m.checks.filter(c => c[1]).length} of ${m.checks.length} code checks passed, ${m.seconds} seconds.${m.offline ? " No AI model answered, so code wrote this." : ""}</small>`; else x.steps.push(m); paint(); } } if (!x.html) throw Error("The answer was cut off. Please ask again."); }
+    } catch (er) { x.html = `<span class="err">${esc(er.message)}</span>`; } paint(); }); };
+}
+
+// ---------- simulation ----------
+let SM, RUN = {}, sday = 30, playing; const PRE = { a: { year: 2025, policy: "sched", budget: 1, machines: .1, farmers: "rule" }, b: { year: 2025, policy: "midday", budget: 1, machines: 0, farmers: "rule" } };
+async function simulation() {
+  main.innerHTML = `<div class="sk"></div>`; const t = ++token; SM ??= await get("/sim"); if (t !== token) return; const pc = v => `${Math.round(v * 100)}%`;
+  main.innerHTML = `<div class="head"><div><h1>Simulation</h1><p class="mute">Replays a real season with about 11,000 simulated farmers, who may ignore the plan. Nothing here touches the records.</p></div></div><div class="simgrid">${["a", "b"].map(k => { const p = PRE[k]; return `<form class="run ${k}" data-r="${k}"><h2>Run ${k.toUpperCase()}</h2><div class="f"><label>Season<select name="year">${SM.seasons.map(y => `<option ${y === p.year ? "selected" : ""}>${y}</option>`).join("")}</select></label><label>Policy<select name="policy">${Object.entries(SM.policies).map(([v, n]) => `<option value="${v}" ${v === p.policy ? "selected" : ""}>${n}</option>`).join("")}</select></label><label>Farmers<select name="farmers">${Object.entries(SM.farmers).map(([v, n]) => `<option value="${v}" ${v === p.farmers ? "selected" : ""}>${n}</option>`).join("")}</select></label><label>Machines<select name="machines">${[0, .05, .1, .2].map(v => `<option value="${v}" ${v === p.machines ? "selected" : ""}>${v ? pc(v) + " of fields" : "None"}</option>`).join("")}</select></label><label>Daily smoke limit<select name="budget">${[["", "None"], [.3, "30%"], [.5, "50%"], [.75, "75%"], [1, "100%"], [1.5, "150%"]].map(([v, n]) => `<option value="${v}" ${v === p.budget ? "selected" : ""}>${n}</option>`).join("")}</select></label></div></form>`; }).join("")}</div><div class="row"><button class="main" id="go">Run both</button><span class="mute">The smoke limit only applies to the optimized schedule.</span></div><div id="res" style="margin-top:24px"></div>`;
+  const read = k => { const f = $(`[data-r=${k}]`), v = n => f.elements[n].value; return PRE[k] = { year: +v("year"), policy: v("policy"), farmers: v("farmers"), machines: +v("machines"), budget: v("budget") ? +v("budget") : null }; };
+  const lim = () => ["a", "b"].forEach(k => { const e = $(`[data-r=${k}]`).elements; e.budget.disabled = e.policy.value !== "sched"; }); lim(); $(".simgrid").onchange = lim; $$(".run").forEach(f => f.onsubmit = e => e.preventDefault());
+  $("#go").onclick = e => { const b = e.target; b.textContent = "Simulating"; busy(b, async () => { const [a, c] = await Promise.all(["a", "b"].map(k => get("/sim", read(k)))); RUN = { a, b: c }; if ($("#res")) simResult(); }).then(() => { if (b.isConnected) b.textContent = "Run both"; }); };
+  RUN.a ? simResult() : $("#go").click();
+}
+function simResult() {
+  const { a, b } = RUN, WD = 900, H = 230, mx = Math.max(...a.smoke, ...b.smoke, ...a.ban, 120), x = i => 46 + i * (WD - 60) / 73, y = v => H - 24 - v * (H - 44) / mx, ln = s => "M" + s.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("L"), dt = i => { const d = new Date(2024, 9, 1 + i); return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); }, step = mx > 500 ? 200 : mx > 240 ? 100 : 50, name = r => `${SM.policies[r.policy]}, ${r.year}`;
+  const row = (n, f, u = "") => `<tr><td>${n}</td><td>${f(a)}${u}</td><td>${f(b)}${u}</td></tr>`;
+  $("#res").innerHTML = `<div class="two" style="grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr)"><div><h2>Smoke reaching Lahore each day</h2><p class="legend"><i class="ln a"></i><b>Run A</b> ${esc(name(a))} <i class="ln b"></i><b>Run B</b> ${esc(name(b))} <i class="ln"></i><b>Ban</b> <span>the same season as run A. 100% is an average ban day.</span></p><svg class="chart" viewBox="0 0 ${WD} ${H}" preserveAspectRatio="none" role="img" aria-label="Daily smoke of both runs and of the ban">${Array.from({ length: Math.floor(mx / step) + 1 }, (_, i) => i * step).map(v => `<line class="g" x1="46" x2="${WD - 14}" y1="${y(v)}" y2="${y(v)}"/><text x="40" y="${y(v) + 4}" text-anchor="end">${v}%</text>`).join("")}${[0, 31, 61].map(i => `<text x="${x(i)}" y="${H - 6}">${dt(i)}</text>`).join("")}<path class="ban" d="${ln(a.ban)}"/><path class="b" d="${ln(b.smoke)}"/><path class="a" d="${ln(a.smoke)}"/><line class="now" id="now" y1="10" y2="${H - 24}"/></svg></div>
+    <div><h2>Whole season</h2><table class="cmp"><thead><tr><th></th><th>Run A</th><th>Run B</th></tr></thead><tbody><tr class="on"><td>Smoke against the ban</td><td>${a.change}%</td><td>${b.change}%</td></tr>${row("Fields burned", r => fmt(r.burned))}${row("Cleared without burning", r => fmt(r.cleared))}${row("Burned without permission", r => r.unauthorized, "%")}${row("Mean of the worst 7 days", r => r.worst, "%")}${row("Fields burned after 5 pm", r => fmt(r.slots[3]))}</tbody></table><p class="mute" style="margin-top:10px">One simulated season with one random draw. Smoke uses the weather that really followed, not the forecast.</p></div></div>
+    <div class="row" style="margin-top:18px"><button class="line" id="play">Play the season</button><input type="range" id="sl" min="0" max="73" value="${sday}" aria-label="Day of the season" style="flex:1"><b id="sd" class="num" style="min-width:150px"></b></div><div class="maps"><div class="map" id="ma"></div><div class="map" id="mb"></div></div><p class="legend"><span class="ramp"></span>Smoke sent to Lahore that day <span class="pill">12</span>Fields burned that day</p>`;
+  const paint = () => { $("#sl").value = sday; $("#sl").setAttribute("aria-valuetext", dt(sday)); $("#sd").textContent = `${dt(sday)}: A ${Math.round(a.smoke[sday])}%, B ${Math.round(b.smoke[sday])}%`; const n = $("#now"); n.setAttribute("x1", x(sday)); n.setAttribute("x2", x(sday)); [["a", a], ["b", b]].forEach(([k, r]) => $("#m" + k).innerHTML = `<h3>Run ${k.toUpperCase()}</h3>` + mapSvg(i => Math.min(1, Math.sqrt(r.district_smoke[i][sday] / 60)), i => r.fields[i][sday], i => `${W.names[i]}: ${r.fields[i][sday]} fields, ${r.district_smoke[i][sday]}% smoke`)); }; paint();
+  const stop = () => { clearInterval(playing); playing = null; if ($("#play")) $("#play").textContent = "Play the season"; }; stop();
+  const ch = $(".chart"); ch.onpointermove = ch.onpointerdown = e => { const b = ch.getBoundingClientRect(), i = Math.round(((e.clientX - b.left) / b.width * WD - 46) * 73 / (WD - 60)); if (i >= 0 && i <= 73 && i !== sday) { stop(); sday = i; paint(); } };
+  $("#sl").oninput = e => { stop(); sday = +e.target.value; paint(); }; $("#play").onclick = () => { if (playing) return stop(); if (sday >= 73) sday = 0; $("#play").textContent = "Pause"; playing = setInterval(() => { if (!$("#sl") || sday >= 73) return stop(); sday++; paint(); }, 180); };
+}
+
+// ---------- settings ----------
+async function settings() {
+  const o = W.user.role === "officer", s = W.settings, t = ++token, A = o ? await get("/accounts") : []; if (t !== token) return;
+  main.innerHTML = `<div class="head"><h1>Settings</h1></div><div class="two"><form class="form" id="lim"><h2>Limits, ${ws === "live" ? "real days" : "practice"}</h2><label>Smoke limit for one day, % of an average ban day<input name="budget" type="number" min="10" max="500" value="${Math.round(100 * s.budget)}" ${o ? "" : "disabled"}></label><div class="note" id="bn"></div><label>Fields the machines can clear in one day<input name="machines" type="number" min="0" max="100000" value="${s.machines}" ${o ? "" : "disabled"}></label><label>Acres in one field, if agreed<input name="acres" type="number" min="0" max="1000" step="0.1" value="${s.acres ?? ""}" ${o ? "" : "disabled"}></label><p class="mute">In the study, one field is one satellite fire, not a surveyed plot. Leave this empty until a conversion is agreed. It only adds acres to the display.</p>${o ? `<button class="main" style="justify-self:start">Save limits</button>` : `<p>Only an EPA officer can change these.</p>`}</form>
+    ${o ? `<div><h2>People</h2><table style="max-width:460px;margin-bottom:22px"><tbody>${A.map(x => `<tr><td>${esc(x.name)}</td><td>${x.role === "officer" ? "EPA officer" : "District staff"}</td></tr>`).join("")}</tbody></table><form class="form" id="add"><h3>Add a person</h3><label>Name<input name="name" maxlength="80" required autocomplete="off"></label><label>Role<select name="role"><option value="staff">District staff: report, plan and close days</option><option value="officer">EPA officer: also approve and change limits</option></select></label><label>First password, at least 8 characters<input name="password" type="password" minlength="8" maxlength="200" required autocomplete="new-password"></label><button class="line" style="justify-self:start">Add person</button></form></div>` : ""}${o && ws === "practice" ? `<div><h2>Start practice again</h2><p>Deletes all practice plans and returns to 20 October 2024. Real records are not touched.</p><button class="line" id="reset">Start practice again</button></div>` : ""}</div>`;
+  const f = $("#lim"), bn = () => { const v = +f.elements.budget.value; $("#bn").className = "note" + (v < 75 ? " warn" : ""); $("#bn").innerHTML = `<p>${v < 75 ? "A low limit can make smoke worse. In the simulation of 2025, a limit of 30% cut smoke by 34%, and no limit cut it by 66%, because farmers who had to wait burned in the evening instead." : "This is a planning limit, not a health limit. In tests on 2023 to 2025, a limit of 100% cost at most 2.4 points of the cut."}</p>`; }; bn(); f.oninput = bn;
+  f.onsubmit = e => { e.preventDefault(); const v = n => f.elements[n].value; busy($("button", f), async () => { W.settings = await get(`/w/${ws}/settings`, { budget: +v("budget") / 100, machines: Math.floor(+v("machines") || 0), acres: +v("acres") || null }); toast("Limits saved."); }); };
+  $("#add")?.addEventListener("submit", e => { e.preventDefault(); const x = e.target.elements; busy($("#add button"), async () => { await api("/account", { name: x.name.value, role: x.role.value, password: x.password.value }); toast("Person added."); settings(); }); }); $("#reset")?.addEventListener("click", e => { if (confirm("Delete all practice plans and start again on 20 October 2024?")) busy(e.target, async () => { await api("/practice/reset", {}); await workspace(); day = W.today; toast("Practice starts again."); location.hash = "today"; }); });
+}
+
+// ---------- start ----------
+const PAGES = { today: async () => { await today(); if (keepStep) { step = keepStep; keepStep = null; drawToday(); } }, weeks, records, assistant, simulation, settings };
+let last = "today", opening;
+async function route() {
+  const h = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : "today"; if (last === "today" && h !== "today" && dirty && !leave()) { history.replaceState(null, "", "#today"); return; } if (h !== "today" || last !== "today") dirty = false; last = h; clearInterval(playing); playing = null; main.onclick = null;
+  $$("#nav nav a").forEach(a => a.getAttribute("href") === "#" + h ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); $("#bar").hidden = h === "simulation"; document.title = `${$("#nav [aria-current]").textContent}, burn planner`;
+  try { await opening; if (last !== h) return; await PAGES[h](); } catch (e) { main.innerHTML = `<div class="empty"><h2>This page could not load</h2><p class="err">${esc(e.message)}</p><button class="main">Try again</button></div>`; $("button", main).onclick = route; }
+}
+async function workspace() { W = await get(`/w/${ws}`); G = geometry(W.geo); if (!W.days.includes(day)) day = W.today; radios($("#wsseg"), $(`[data-w=${ws}]`)); $("#whoami").textContent = `${W.user.name}, ${W.user.role === "officer" ? "EPA officer" : "district staff"}`; $("#barnote").textContent = ws === "live" ? "Prototype. A plan here is not an official permit." : "Training with the fires and forecasts of autumn 2024. Real records are not touched."; }
+$("#wsseg").onclick = async e => { const w = e.target.dataset.w; if (!w || w === ws || !leave()) return; dirty = false; ws = w; localStorage.setItem("ws", w); day = null; opening = busy(null, workspace); route(); };
+async function start() { $("#shell").hidden = false; await workspace(); route(); }
+window.addEventListener("hashchange", () => $("#shell").hidden || route());
+gate().catch(e => { $("#gate").hidden = false; $("#gatehelp").textContent = e.message; });

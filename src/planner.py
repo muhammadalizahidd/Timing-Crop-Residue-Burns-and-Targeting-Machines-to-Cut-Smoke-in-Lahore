@@ -36,6 +36,10 @@ def caps(): return np.array(_caps())           # daily limit per district: 1.5 t
 def blend(raw): return .3 * raw + .7 * CLIM[:, None]     # frozen weights: 30% forecast, 70% averages
 
 
+WAIT = 5.                                      # cost of one field waiting one day, in smoke index. Used only with a budget or machines. Without it a tight
+                                               # budget holds back hundreds of far southern fields whose smoke hardly reaches Lahore (tested on 2023-25: same smoke, fewer unauthorized fires)
+
+
 def day_costs(K):
     """The behaviour-aware costs of the frozen design. K[district, day, slot]"""
     G = K.copy(); G[:, 1:] = (1 - RISK) * G[:, 1:] + RISK * BAD[:, None, None]
@@ -60,8 +64,10 @@ def solve(inv, cost, K, defer, cap, budget=None, machines=0, machine_cost=None, 
     """inv[d, h]: fields due by day h; the last column can wait past the horizon. Returns burn[d, h, slot], machine[d, h], unplaced[d].
     The budget holds on every day, except that fields due today may always burn. With defer=None every field must be placed or is reported as unplaced."""
     n, H, S = cost.shape; nx = n * H * S; nm = n * H; tot = inv.sum(1); scale = 1e6
-    c, k = cost * scale, K * scale; top = max(c.max(), 1e-6); bigM = 1e3 * top
-    mc = np.full((n, H), 1e-3 * top if machine_cost is None else machine_cost * scale)
+    c, k = cost * scale, K * scale
+    if defer is not None: c = c + WAIT * np.arange(H)[None, :, None]; defer = defer + WAIT * H / scale
+    top = max(c.max(), 1e-6); bigM = 1e3 * top
+    mc = np.full((n, H), 1e-3 * top) if machine_cost is None else np.broadcast_to(machine_cost * scale, (n, H))
     if machine_cost is None: mc = mc + 1e-4 * top * np.arange(H)[None]
     last = defer * scale if defer is not None else np.full(n, bigM)
     obj = np.concatenate([c.ravel(), mc.ravel(), last, np.full(n, bigM)])                 # burn, machine, left over, missed deadline
@@ -120,11 +126,12 @@ def season_plan(queue, K, budget=None, machines=0, kind="smoke", today=None, mid
         X[:, 0], M[:, 0] = today; f = 1
         for d in range(N): take(q, d, X[d, 0].sum() + M[d, 0])
         q[:, 1] += q[:, 0]; q = q[:, 1:]                                          # what was due and not planned moves to tomorrow
-    inv = np.zeros((N, H - f + 1)); inv[:, :H - f] = q[:, :H - f]; C, k = C[:, f:, s], K[:, f:, s]; mc = None; top = C.max()
-    if kind == "fast": C = .02 * C + top * np.arange(H - f)[None, :, None]
-    if kind == "machines": mc = 20 * top
+    inv = np.zeros((N, H - f + 1)); inv[:, :H - f] = q[:, :H - f]; C, k = C[:, f:, s], K[:, f:, s]; top = C.max(); late = np.arange(H - f)[None]
+    mc = top * (1e-3 + 1e-3 * late)                                                # machines go out early, not on some late day that is equally clean
+    if kind == "fast": C = .02 * C + top * late[:, :, None]; mc = top * (1e-3 + late)
+    if kind == "machines": mc = 20 * top * (1 + 1e-3 * late)
     cap = np.maximum(caps(), inv[:, 0]) if f == 0 else caps()
-    if inv.sum(): a, b, y = solve(inv, C, k, None, cap, budget, machines, mc, gap=.01)
+    if inv.sum(): a, b, y = solve(inv, C, k, None, cap, budget, machines, mc, gap=.003)
     else: a, b, y = np.zeros((N, H - f, len(s))), np.zeros((N, H - f)), np.zeros(N)
     X[:, f:, s] = np.round(a).astype(int); M[:, f:] = np.round(b).astype(int)
     return dict(burn=X, machine=M, unplaced=np.round(y).astype(int))

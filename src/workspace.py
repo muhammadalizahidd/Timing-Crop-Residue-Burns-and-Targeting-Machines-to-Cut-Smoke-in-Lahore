@@ -1,8 +1,8 @@
 """Two workspaces with the same screens: `live` plans real days with the current forecast, `practice` replays autumn 2024 for training.
 Each has its own database file, so practice never touches real records."""
-import json, threading, time, datetime as dt, numpy as np, planner as P, store, live, tools, sim
+import json, os, threading, time, datetime as dt, numpy as np, planner as P, store, live, tools, sim
 
-ROOT = "data/records"; BY = "2024 replay"
+ROOT = os.environ.get("BURN_RECORDS", "data/records"); BY = "2024 replay"
 SPANS = [("today", None, 0), ("3", 0, 3), ("7", 3, 7), ("14", 7, 14), ("21", 14, 21)]      # days left: more than a, up to b
 iso = lambda d: d.isoformat(); day_of = dt.date.fromisoformat
 IDN = {n: i for i, n in enumerate(P.SHOW)}

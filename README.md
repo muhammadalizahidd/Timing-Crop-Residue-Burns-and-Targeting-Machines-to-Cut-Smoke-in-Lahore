@@ -10,16 +10,42 @@ Use Python 3.11. In a terminal inside this folder:
 
 Put your key in `.env` as `GEMINI_API_KEY=...`. Never upload or share `.env`. Model names are in `models.env`.
 
-## Demo
+## Use the planner
 
     venv\Scripts\python server.py
 
-Then open http://127.0.0.1:7860. The page has the plan (2024 season or an upcoming day), questions to the agents, the evidence, and a research assistant (round button, bottom right).
-The Gradio version is at http://127.0.0.1:7860/classic, or run `app.py` alone.
-The web page is in `web/`, its server is `server.py`. The assistant is `src/kb.py` with its checked answers in `src/faq.py`; run `src/kb.py` to test it.
-Planning needs no language model. In the agents tab, spare models take over when one is busy; if none answers, code reads the request and the page says so.
-Approvals and notices are written to `approvals/`. Nothing is sent to anyone.
-The free Gemini tier allows 500 requests a day per model and one question uses about five, so do not run tests on the day of a demo.
+Then open http://127.0.0.1:7860. The front page explains the project. **Open the planner** leads to the system at `/app`.
+
+1. **First start:** create the first account. It is the EPA officer, who approves plans, sets the limits and adds other people. District staff can report, plan and close days.
+2. **Choose the workspace:** *Real days* uses the current forecast for today and the next two days. *Practice, 2024* replays autumn 2024 for training, and its records are kept apart.
+3. **Waiting fields:** enter or import (CSV) how many fields still have straw, by days left before sowing.
+4. **Plan:** the optimizer fills in the best plan. Change any number, and the smoke, the limit and a better option are shown at once.
+5. **Officer's decision:** approve or reject, then download the PDF in English and Urdu (needs Microsoft Edge or Google Chrome).
+6. **Close the day:** enter what really burned. The rest moves to the next day.
+
+*Three weeks* gives every field a day before its deadline. *Simulation* compares two policies over a season from 2018 to 2025. *Records* keeps every version, decision and closed day. *Assistant* answers questions about the plan or the research.
+
+**Smoke limit.** 100% is the modelled smoke of an average day under the ban in 2023-24. It is a planning limit, not a health limit. A low limit can make smoke worse, because farmers who must wait may burn in the evening.
+
+**If something is down.** Without a forecast the plan uses averages and burns only from 11:00 to 14:00. Without a language model the assistant answers from code. Planning never needs a language model.
+
+**Records** are SQLite files in `data/records/`, with a daily copy in the same folder (the last 30 are kept). They are not uploaded to git. The server only accepts connections from this computer.
+
+This is a prototype. A plan is not an official permit, and nothing is sent to farmers.
+The free Gemini tier allows 500 requests a day per model, so do not run tests on the day of a demo. The earlier Gradio version is still at `/classic`.
+
+### Files of the planner
+| File | What it does |
+|---|---|
+| `server.py`, `src/routes.py` | Web server and its requests |
+| `src/planner.py` | Day plan and three-week plan with smoke limit, machines and deadlines |
+| `src/workspace.py`, `src/store.py` | Real and practice days, database |
+| `src/advisor.py` | AI explanations, with every number checked by code |
+| `src/report_pdf.py` | Bilingual PDF |
+| `src/simlab.py` | Simulation tool. It runs `sim.py` unchanged |
+| `src/26_system_checks.py` | Tests of all of the above, without internet or language model |
+| `web/index.html`, `web/landing.*` | Front page with the 3D model (Three.js is in `web/vendor/`) |
+| `web/app.*` | The planner |
 
 ## Run order
 | Script (in `src/`) | What it does |

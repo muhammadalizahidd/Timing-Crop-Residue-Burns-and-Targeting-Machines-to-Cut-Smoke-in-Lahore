@@ -53,4 +53,4 @@ def planner_app(): return FileResponse("web/app.html", headers={"Cache-Control":
 def classic(): return RedirectResponse("/classic/?__theme=light")
 api.mount("/web", StaticFiles(directory="web"), name="web")
 api = gr.mount_gradio_app(api, G.ui, path="/classic", css=G.CSS, theme=gr.themes.Default(primary_hue="blue", font=["Segoe UI", "Arial", "sans-serif"]))
-if __name__ == "__main__": print("Open http://127.0.0.1:7860"); uvicorn.run(api, host="127.0.0.1", port=7860, log_level="warning")
+if __name__ == "__main__": print(f"Open http://127.0.0.1:{os.environ.get('PORT', 7860)}"); uvicorn.run(api, host="127.0.0.1", port=int(os.environ.get("PORT", 7860)), log_level="warning")
